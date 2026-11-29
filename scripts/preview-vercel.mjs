@@ -1,6 +1,6 @@
 /**
  * Runs the production build the way Vercel does, on your own machine: the CDN serves client/dist, and every /api request goes to the
- * single serverless bundle api/[...path].mjs. Use it to check a deployment before pushing.
+ * single serverless bundle api/index.mjs (vercel.json rewrites /api/... to it). Use it to check a deployment before pushing.
  *
  *   npm run build:vercel-local && DATABASE_URL=... SESSION_PEPPER=... npm run preview:vercel
  *
@@ -15,8 +15,8 @@ import { pathToFileURL } from 'node:url';
 process.env.NODE_ENV ??= 'production';
 const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'client', 'dist');
-const bundle = path.join(root, 'api', '[...path].mjs');
-if (!fs.existsSync(bundle)) throw new Error('api/[...path].mjs is missing. Run: npm run build:api');
+const bundle = path.join(root, 'api', 'index.mjs');
+if (!fs.existsSync(bundle)) throw new Error('api/index.mjs is missing. Run: npm run build:api');
 if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('client/dist is missing. Run: npm run build');
 
 const { default: app } = await import(pathToFileURL(bundle).href);
@@ -34,4 +34,4 @@ const server = http.createServer((req, res) => {
 });
 
 const port = Number(process.env.PORT ?? 3100);
-server.listen(port, '0.0.0.0', () => console.log(`Vercel-style preview on http://0.0.0.0:${port} (API from api/[...path].mjs)`));
+server.listen(port, '0.0.0.0', () => console.log(`Vercel-style preview on http://0.0.0.0:${port} (API from api/index.mjs)`));

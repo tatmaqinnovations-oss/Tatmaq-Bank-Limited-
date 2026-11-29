@@ -21,7 +21,7 @@ PostgreSQL ── the ledger, the mode, its triggers and constraints are the las
 
 The browser only ever talks to one origin, so cookies stay `SameSite=Lax`, `HttpOnly` (and `Secure` over HTTPS). Two ways to run the same code:
 
-* **Vercel + Supabase**: the CDN serves `client/dist`; every `/api/...` request reaches one serverless function, `api/[...path].mjs`, which is the whole server bundled into a single file (esbuild: dependencies, the SQL migrations and the PDF fonts included, so a cold start reads one file and nothing can be missing at run time). The database is Supabase Postgres reached through its pooler. Nothing runs in the background: the nightly job is a Vercel cron call, backups run in GitHub Actions.
+* **Vercel + Supabase**: the CDN serves `client/dist`; every `/api/...` request is rewritten (see `vercel.json`) to one serverless function, `api/index.mjs`, which is the whole server bundled into a single file (esbuild: dependencies, the SQL migrations and the PDF fonts included, so a cold start reads one file and nothing can be missing at run time). The database is Supabase Postgres reached through its pooler. Nothing runs in the background: the nightly job is a Vercel cron call, backups run in GitHub Actions.
 * **A long-running server** (a VM, a container, the sandbox): `npm start` serves both, applies database updates at start, and runs the nightly job and backups on a timer.
 
 ## Modes, and how they are enforced
