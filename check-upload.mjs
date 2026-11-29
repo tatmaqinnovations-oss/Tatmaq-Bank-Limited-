@@ -52,7 +52,7 @@ if (!absent.length) {
   process.exit(0);
 }
 if (!missing.length) {
-  console.log(`[check] everything the build needs is present. Note: ${optional.length} optional files are missing (${[...new Set(optional.map((f) => f.split('/')[0]))].join(', ')}). They hold the automatic tests and the nightly backup, so add them when you can.`);
+  console.log(`[check] everything the build needs is present. Note: ${optional.length} optional files are missing (${[...new Set(optional.map((f) => f.split('/')[0]))].join(', ')}). They hold the automatic tests, the browser checks, the documents and the nightly backup workflow; the website works without them, so add them when you can.`);
   process.exit(0);
 }
 

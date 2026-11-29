@@ -1,8 +1,8 @@
-# Only matters for `vercel deploy` from your computer; a GitHub-connected project builds from the repository itself.
+# Applies to every Vercel build, including ones started from GitHub: these paths are removed from the checkout before the build runs.
+# Nothing the build needs is listed here. (e2e is deliberately not: the check script counts it as part of the project.)
 node_modules
 data
 backups
-e2e
 .env
 .env.*
 !.env.example
