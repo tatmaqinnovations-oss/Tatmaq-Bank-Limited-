@@ -1,0 +1,9 @@
+# Only matters for `vercel deploy` from your computer; a GitHub-connected project builds from the repository itself.
+node_modules
+data
+backups
+e2e
+.env
+.env.*
+!.env.example
+*.log
