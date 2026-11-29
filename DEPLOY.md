@@ -19,12 +19,21 @@ This takes about an hour the first time. You need no server and no command line,
 
 ## Step 1. Put the code on GitHub
 
-1. Unzip the folder you were given.
-2. On GitHub choose **New repository**, name it (for example `tatmaq-bank`) and choose **Private**.
-3. Upload everything in the unzipped folder, including the hidden `.github` folder, to the repository (the web page accepts drag and drop; or use `git push` if you know it).
+1. Unzip the folder you were given. It holds **216 files**.
+2. On GitHub choose **New repository**, name it (for example `tatmaq-bank`) and choose **Private**. Customer-facing code and, later, backup files belong in a private repository. (If it was created public, change it under **Settings → General → Danger Zone → Change visibility**.)
+3. Get **every** file into it. **Read the warning below first.**
 4. Do **not** upload a `.env` file or any file holding passwords. There is none in the zip, and `.gitignore` keeps it that way.
 
-`api/[...path].mjs` is the whole server in one file. It is generated from the code (`npm run build:api`) and committed on purpose, so Vercel finds it. If you ever change the server code, rebuild it before you commit (the CI check on GitHub fails if you forget).
+> **GitHub's website accepts at most 100 files in one upload, and it stops at 100 without telling you.** A repository that looks fine can be missing whole folders, and the build then fails with `Could not resolve ".../server/src/vercel.ts"` or `[check] FAILED: N files the build needs are not in this repository`. Use one of these:
+>
+> * **Safest: GitHub Desktop** (free, from `desktop.github.com`). Choose **File → Clone repository** and pick your new repository, copy all the unzipped files into the folder it creates (including the hidden `.github` folder), then in GitHub Desktop write a summary such as "Add Tatmaq", choose **Commit to main**, then **Push origin**. There is no file limit.
+> * **Only a browser:** on the repository page choose **Add file → Upload files** and drag in **a few folders at a time**, keeping each batch under 100 files: for example first `server/src/services` and `server/tests`, then the rest of `server`, then everything else. Commit after each batch.
+>
+> The hidden `.github` folder (the automatic tests and the nightly backup) is easy to miss: on Windows turn on **View → Show hidden items**; on a Mac press **Cmd+Shift+.** in Finder. If you would rather add it later, use **Add file → Create new file**, type `.github/workflows/backup.yml` as the name and paste the file's text.
+>
+> When you are done, open `server/src/vercel.ts` on GitHub to confirm the `server` folder is there. The build also checks for you: its log starts with `[check] all 215 files of the project are present`, or lists exactly what is missing. Only the automatic tests, the browser checks, the documents and `.github` may be left out without stopping the build; a note says so.
+
+`api/[...path].mjs` is the whole server in one file. It is generated from the code (`npm run build:api`) and committed on purpose, so Vercel finds it. If you ever change the server code, rebuild it before you commit (the check on GitHub fails if you forget). If you add or remove files, run `node scripts/check-upload.mjs --update` and commit `scripts/manifest.txt`.
 
 ## Step 2. Create the database in Supabase
 
@@ -131,6 +140,7 @@ The Go live page records what **you** attest. It cannot check a licence number, 
 | The site shows **Set up Tatmaq** with a list of settings | Those environment variables are missing or invalid. Add them in Vercel and redeploy. |
 | **The database cannot be reached** | Check `DATABASE_URL` is the *pooler* string (port 6543) and the password is right. The direct connection (`db.<ref>.supabase.co`) is IPv6 only and will not work from Vercel. |
 | **This database holds demo data** | You pointed the site at a demo database. Use a new, empty Supabase project. |
+| Build fails with `Could not resolve ".../server/src/vercel.ts"`, or `[check] FAILED: N files the build needs are not in this repository` | The upload to GitHub is incomplete (the website stops at 100 files). Add the missing files, see Step 1. |
 | Build fails at `[prepare]` | Read the line below it; usually a wrong `DATABASE_SESSION_URL`. Use the Session pooler string (port 5432). |
 | **N database updates are waiting** | A new version needs a schema change and the build did not apply it. Open the setup page and enter `SETUP_TOKEN`, or run `npm run migrate` with the same `DATABASE_URL`. |
 | No sign-in code arrives | Check **System health → Messages** for failures, your provider's logs and your spam folder, and that your domain's SPF and DKIM records are set. |
