@@ -46,7 +46,7 @@ This takes about an hour the first time. You need no server and no command line,
 
 ## Step 3. Make the secrets
 
-Tatmaq refuses to run without these. Make them on any computer with Node installed: `npm install`, then `npm run keys`. It prints every value. Without Node, use your password manager's generator: 64 hexadecimal characters for the two `*_KEY` values, and 32 or more random characters for the others.
+Tatmaq refuses to run without these. The easiest way needs no tools at all: once the site is deployed (Step 4), its setup page shows a **Make my secret values** button. It makes all six in your own browser (nothing is sent anywhere) and has one button that copies them as six lines you can paste into Vercel in one go. You can also make them on any computer with Node installed: `npm install`, then `npm run keys`. Or use your password manager's generator: 64 hexadecimal characters for the two `*_KEY` values and the two peppers, and 32 or more random characters for the others.
 
 | Name | What it is | Keep in mind |
 |---|---|---|
@@ -58,6 +58,8 @@ Tatmaq refuses to run without these. Make them on any computer with Node install
 | `CRON_SECRET` | lets Vercel run the nightly job | random |
 
 Save all six in your password manager now. Never put them in GitHub, in a chat or in an email.
+
+In Vercel's **Environment Variables** page you can click into the first **Key** box and paste all six `NAME=value` lines at once: Vercel splits them into six variables.
 
 ## Step 4. Deploy on Vercel
 
@@ -73,6 +75,7 @@ Save all six in your password manager now. Never put them in GitHub, in a chat o
    | `SETUP_TOKEN`, `CRON_SECRET` | from Step 3 |
    | `SMTP_URL` and `MAIL_FROM` | your email service (see Step 6) |
    | `PUBLIC_URL` | your site's address, once you know it (optional) |
+   | `VITE_DEFAULT_DISPLAY` | `classic` or `executive`: the look first-time visitors see (optional; Executive if left out). Everyone can switch with the Display control, and their choice is remembered on their own device. It is applied when the site is built, so redeploy after changing it. |
 
    **Do not set `NODE_ENV`.** Vercel sets it itself, and setting it by hand stops the build from installing what it needs.
 3. Choose **Deploy**. The build prepares the web app, builds the server bundle, and, because this is a production build, applies the database schema and the starting data to your Supabase database. In the build log you should see `[prepare] new installation: SETUP mode`.

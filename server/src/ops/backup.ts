@@ -222,6 +222,25 @@ export async function backupDue(): Promise<boolean> {
 // ----------------------------------------------------------------------------- restoring
 
 /**
+ * pg_restore from PostgreSQL 17 or later sends `SET transaction_timeout`, which older servers reject, so it cannot restore into a database
+ * running 15 or 16. Returns a plain explanation when the tools and the database do not fit, or null when they do.
+ */
+export function restoreToolProblem(toolMajor: number, serverMajor: number): string | null {
+  if (toolMajor >= 17 && serverMajor < 17) {
+    return `This computer's pg_restore is PostgreSQL ${toolMajor}, but the database runs PostgreSQL ${serverMajor}, and version 17 or later cannot restore into an older server. Install the PostgreSQL ${serverMajor} client tools and run the restore again.`;
+  }
+  return null;
+}
+
+async function assertRestoreToolsFit(client: pg.Client) {
+  const version = (await run('pg_restore', ['--version'])).stdout;
+  const tool = Number(/PostgreSQL\)\s+(\d+)/.exec(version)?.[1]);
+  const server = Math.floor(Number((await client.query(`SHOW server_version_num`)).rows[0].server_version_num) / 10000);
+  const problem = Number.isFinite(tool) ? restoreToolProblem(tool, server) : null;
+  if (problem) throw new Error(problem);
+}
+
+/**
  * Restores a backup into a database and its documents into a folder. This replaces data, so it refuses a target that already holds
  * customers or ledger entries unless `force` is set. Secrets are not part of the backup: start the restored system with the same ones.
  */
@@ -230,6 +249,7 @@ export async function restoreBackup(opts: { file: string; databaseUrl: string; u
   const client = new pg.Client(connectionOptions(opts.databaseUrl));
   await client.connect();
   try {
+    await assertRestoreToolsFit(client);
     const exists = await client.query(`SELECT to_regclass('public.journal_entries') AS t`);
     if (exists.rows[0].t) {
       const n = await client.query(`SELECT (SELECT count(*) FROM customers) + (SELECT count(*) FROM journal_entries) AS n`);

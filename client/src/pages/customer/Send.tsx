@@ -76,7 +76,7 @@ export function SendPage() {
         <Card className="p-8 text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50"><CheckCircle2 className="h-9 w-9 text-emerald-500" /></span>
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight">Money sent</h1>
-          <p className="mt-1 text-3xl font-extrabold tabular-nums">{fmtMoney(done.amount, done.currency)}</p>
+          <p className="mt-1 font-display text-3xl font-bold tabular-nums">{fmtMoney(done.amount, done.currency)}</p>
           <p className="mt-1 text-sm text-ink-400">to <b className="text-ink">{done.recipientName}</b></p>
           <p className="mt-4 text-xs text-ink-400">Reference {done.reference}</p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
@@ -141,7 +141,7 @@ export function SendPage() {
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-ink-50 p-5 text-center">
                     <p className="text-xs font-semibold text-ink-400">You are sending</p>
-                    <p className="text-4xl font-extrabold tabular-nums tracking-tight">{fmtMoney(preview.amount, preview.currency)}</p>
+                    <p className="font-display text-4xl font-bold tabular-nums tracking-tight">{fmtMoney(preview.amount, preview.currency)}</p>
                     <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-ink-500"><UserRound className="h-4 w-4" />{recipient.accountName}</p>
                   </div>
                   <KV rows={[

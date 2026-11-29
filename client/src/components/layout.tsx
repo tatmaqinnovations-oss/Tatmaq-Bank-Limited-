@@ -9,6 +9,7 @@ import { get } from '../lib/api';
 import { fmtDate, timeAgo } from '../lib/format';
 import { useAuth } from '../state/auth';
 import { Avatar, Badge, Loading, Logo, cx } from './ui';
+import { DisplayPicker } from './DisplayToggle';
 
 /**
  * A strip across the top that says which kind of installation this is: a demo (SIMULATION), or a real one that is not yet allowed to move
@@ -144,7 +145,8 @@ export function CustomerLayout() {
               </NavLink>
             ))}
           </nav>
-          <button onClick={async () => { await signOut(); nav('/login'); }} className="mt-4 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-400 hover:bg-white hover:text-red-600"><LogOut className="h-[18px] w-[18px]" /> Sign out</button>
+          <div className="mt-3 border-t border-ink-100 px-2 pt-3"><DisplayPicker /></div>
+          <button onClick={async () => { await signOut(); nav('/login'); }} className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-400 hover:bg-white hover:text-red-600"><LogOut className="h-[18px] w-[18px]" /> Sign out</button>
         </aside>
         <div className="min-w-0 flex-1">
           <header className="no-print sticky top-[var(--banner)] z-30 flex items-center justify-between border-b border-ink-100 bg-ink-50/85 px-4 py-3 backdrop-blur lg:top-[calc(var(--banner)_+_3px)] lg:border-0 lg:bg-ink-50/90 lg:px-8 lg:pb-3 lg:pt-6">
@@ -192,6 +194,7 @@ export function MorePage() {
         <Link to="/tariff" className="flex flex-col items-center gap-2 rounded-2xl border border-ink-100 bg-white p-4 text-center text-xs font-bold text-ink-700 shadow-card"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-100 text-gold-600"><Receipt className="h-5 w-5" /></span>Charges</Link>
         <button onClick={async () => { await signOut(); nav('/login'); }} className="flex flex-col items-center gap-2 rounded-2xl border border-ink-100 bg-white p-4 text-center text-xs font-bold text-red-600 shadow-card"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50"><LogOut className="h-5 w-5" /></span>Sign out</button>
       </div>
+      <div className="mt-4 rounded-2xl border border-ink-100 bg-white p-4 shadow-card"><DisplayPicker /></div>
     </div>
   );
 }
@@ -246,7 +249,7 @@ export function AdminLayout() {
           if (!items.length) return null;
           return (
             <div key={g.group}>
-              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-ink-400">{g.group}</p>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-widest text-ink-300">{g.group}</p>
               {items.map((i) => {
                 const n = i.badge ? pending[i.badge] ?? 0 : 0;
                 return (
@@ -261,10 +264,11 @@ export function AdminLayout() {
         })}
       </nav>
       <div className="border-t border-ink-700 p-3">
+        <div className="px-2 pb-2"><DisplayPicker tone="dark" /></div>
         <div className="flex items-center gap-3 rounded-lg px-2 py-2">
           <Link to="/admin/security" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg transition hover:opacity-80" title="My security">
             <Avatar name={me?.actor?.label ?? '?'} size={34} />
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-white">{me?.actor?.label}</p><p className="truncate text-xs text-ink-400">{me?.actor?.roles.map((r) => r.replace(/_/g, ' ').toLowerCase()).join(', ')}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-white">{me?.actor?.label}</p><p className="truncate text-xs text-ink-300">{me?.actor?.roles.map((r) => r.replace(/_/g, ' ').toLowerCase()).join(', ')}</p></div>
           </Link>
           <button onClick={async () => { await signOut(); nav('/login'); }} className="rounded-lg p-2 text-ink-300 hover:bg-ink-700 hover:text-white" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
         </div>
@@ -305,7 +309,8 @@ export function PublicShell({ children, wide }: { children: ReactNode; wide?: bo
           {config?.registrationOpen !== false && <Link to="/register" className="rounded-xl bg-brand-700 px-4 py-2 text-white hover:bg-brand-800">Open an account</Link>}
         </nav>
       </header>
-      <main className={cx('mx-auto px-4 pb-16', wide ? 'max-w-6xl' : 'max-w-xl')}>{children}</main>
+      <main className={cx('mx-auto px-4 pb-10', wide ? 'max-w-6xl' : 'max-w-xl')}>{children}</main>
+      <footer className="mx-auto flex max-w-6xl justify-center px-4 pb-10"><DisplayPicker /></footer>
     </div>
   );
 }

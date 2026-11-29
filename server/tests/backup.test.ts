@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { config } from '../src/config';
 import { pool, one } from '../src/db/pool';
-import { createBackup, listBackups, pruneBackups, restoreBackup, reverifyBackup, verifyBackupFile } from '../src/ops/backup';
+import { createBackup, listBackups, pruneBackups, restoreBackup, restoreToolProblem, reverifyBackup, verifyBackupFile } from '../src/ops/backup';
 import { Actor } from '../src/types';
 import { bootstrap, makeCustomer, makeStaff } from './helpers';
 
@@ -118,5 +118,16 @@ describe('encrypted backups', () => {
     for (const r of kept) expect(fs.existsSync(path.join(config.backup.dir, r.fileName!))).toBe(true);
     for (const r of after.filter((x) => x.prunedAt)) expect(fs.existsSync(path.join(config.backup.dir, r.fileName!))).toBe(false);
     expect(after[0]!.id).toBeGreaterThan(after[after.length - 1]!.id); // newest first
+  });
+});
+
+describe('restore tool check', () => {
+  it('explains plainly when pg_restore is newer than the database, and says nothing when they fit', () => {
+    expect(restoreToolProblem(18, 15)).toMatch(/PostgreSQL 18.*runs PostgreSQL 15.*Install the PostgreSQL 15 client tools/);
+    expect(restoreToolProblem(17, 16)).toMatch(/cannot restore into an older server/);
+    expect(restoreToolProblem(15, 15)).toBeNull();
+    expect(restoreToolProblem(16, 15)).toBeNull(); // older than 17 sends nothing an older server rejects
+    expect(restoreToolProblem(18, 17)).toBeNull();
+    expect(restoreToolProblem(17, 18)).toBeNull();
   });
 });

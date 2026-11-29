@@ -1,13 +1,101 @@
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/source-serif-4';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Two displays share one set of design tokens. Components never name a colour, radius or typeface directly; they use ink / brand / gold,
+ * rounded-* and font-display, and these variables decide what those mean. Executive is the default and is what :root holds;
+ * html[data-display='classic'] (set by state/display.ts, and early by public/theme-init.js) swaps in the Classic values.
+ * Colours are space-separated r g b so Tailwind's opacity shortcuts (bg-ink-900/50) keep working.
+ */
 @layer base {
+  :root {
+    /* Executive: deep navy and gold, cool whites, a high-contrast display serif, crisp corners. */
+  --ink-900: 8 17 31;
+  --ink-800: 13 26 45;
+  --ink-700: 24 41 64;
+  --ink-600: 42 62 91;
+  --ink-500: 67 88 120;
+  --ink-400: 90 107 133;
+  --ink-300: 152 165 184;
+  --ink-200: 204 212 224;
+  --ink-100: 227 232 240;
+  --ink-50: 244 246 250;
+  --brand-50: 238 242 249;
+  --brand-100: 220 229 242;
+  --brand-200: 185 203 229;
+  --brand-300: 138 167 208;
+  --brand-400: 90 130 184;
+  --brand-500: 58 102 160;
+  --brand-600: 39 78 133;
+  --brand-700: 27 59 107;
+  --brand-800: 19 45 84;
+  --brand-900: 12 33 63;
+  --gold-50: 251 246 232;
+  --gold-100: 244 232 198;
+  --gold-200: 233 210 147;
+  --gold-300: 220 185 99;
+  --gold-400: 205 161 63;
+  --gold-500: 181 135 40;
+  --gold-600: 125 90 20;
+    --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Playfair Display Variable', 'Playfair Display', Georgia, 'Times New Roman', serif;
+    --heading-weight: 700;
+    --heading-word-spacing: .07em;
+    --r-sm: 2px; --r-md: 4px; --r-lg: 6px; --r-xl: 8px; --r-2xl: 10px; --r-3xl: 14px;
+    --shadow-card: 0 1px 2px rgb(8 17 31 / .06), 0 12px 28px -16px rgb(8 17 31 / .28);
+    --shadow-pop: 0 18px 48px -14px rgb(8 17 31 / .5);
+    --rule: rgb(var(--gold-400) / .55);
+  }
+  html[data-display='classic'] {
+    /* Classic: warm paper, Oxford navy and brass, a traditional text serif, near-square corners, flat cards held by thin rules. */
+  --ink-900: 15 21 40;
+  --ink-800: 26 34 56;
+  --ink-700: 42 50 74;
+  --ink-600: 63 69 88;
+  --ink-500: 86 88 106;
+  --ink-400: 107 106 117;
+  --ink-300: 181 174 158;
+  --ink-200: 218 211 195;
+  --ink-100: 236 231 219;
+  --ink-50: 248 245 238;
+  --brand-50: 240 243 248;
+  --brand-100: 221 228 239;
+  --brand-200: 185 198 221;
+  --brand-300: 139 159 194;
+  --brand-400: 94 122 168;
+  --brand-500: 63 95 143;
+  --brand-600: 45 74 120;
+  --brand-700: 31 58 102;
+  --brand-800: 22 44 80;
+  --brand-900: 14 32 64;
+  --gold-50: 250 246 234;
+  --gold-100: 241 231 200;
+  --gold-200: 227 208 150;
+  --gold-300: 210 184 101;
+  --gold-400: 191 159 69;
+  --gold-500: 156 122 44;
+  --gold-600: 126 95 26;
+    --font-display: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --heading-weight: 600;
+    --heading-word-spacing: 0em;
+    --r-sm: 1px; --r-md: 2px; --r-lg: 3px; --r-xl: 4px; --r-2xl: 6px; --r-3xl: 8px;
+    --shadow-card: 0 1px 0 rgb(60 50 30 / .07);
+    --shadow-pop: 0 10px 30px -12px rgb(15 21 40 / .38);
+    --rule: rgb(var(--ink-300));
+  }
+
   /* Height of the mode banner (set by ModeBanner): sticky headers sit below it, and it is 0 on a live system. */
   :root { --banner: 0px; }
   html { -webkit-text-size-adjust: 100%; font-feature-settings: 'cv11', 'ss01'; }
-  body { min-height: 100dvh; overscroll-behavior-y: none; }
+  body { min-height: 100dvh; overscroll-behavior-y: none; font-family: var(--font-sans); }
+  /* Headings and any figure marked font-display use the display serif. Weight is set here so every heading in both displays is consistent. */
+  h1, h2, h3 { font-family: var(--font-display); font-weight: var(--heading-weight) !important; letter-spacing: -0.005em; word-spacing: var(--heading-word-spacing); font-feature-settings: 'lnum', 'kern'; }
+  .font-display { font-feature-settings: 'lnum', 'tnum', 'kern'; font-optical-sizing: auto; }
+  .rule-gold { border-color: var(--rule); }
   :focus-visible { outline: 2px solid theme('colors.brand.500'); outline-offset: 2px; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   ::selection { background: theme('colors.brand.200'); }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CircleCheck, DatabaseZap, ServerCog, ShieldCheck, TriangleAlert, UserRoundCog } from 'lucide-react';
+import { CircleCheck, ClipboardCopy, DatabaseZap, KeyRound, ServerCog, ShieldCheck, TriangleAlert, UserRoundCog } from 'lucide-react';
 import { get, post } from '../../lib/api';
 import { useAuth } from '../../state/auth';
 import { Banner, Button, Card, Field, Input, Loading, Logo, Stepper } from '../../components/ui';
@@ -29,6 +29,67 @@ function stepOf(s: SetupStatus): number {
 
 function Code({ children }: { children: string }) {
   return <code className="rounded bg-ink-50 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-ink-800">{children}</code>;
+}
+
+/** The secret values a deployment needs. Same formats as scripts/keys.mjs: 64 hex characters, or a 32 character token. */
+const SECRETS: Array<{ name: string; bytes: number; kind: 'hex' | 'token'; why: string }> = [
+  { name: 'SESSION_PEPPER', bytes: 32, kind: 'hex', why: 'Secures sign-in sessions' },
+  { name: 'PIN_PEPPER', bytes: 32, kind: 'hex', why: 'Strengthens stored transaction PINs' },
+  { name: 'DOC_ENCRYPTION_KEY', bytes: 32, kind: 'hex', why: 'Encrypts every stored document. If it is lost, those documents can never be opened again' },
+  { name: 'BACKUP_ENCRYPTION_KEY', bytes: 32, kind: 'hex', why: 'Encrypts backups. Keep it apart from the backup files' },
+  { name: 'SETUP_TOKEN', bytes: 24, kind: 'token', why: 'Lets you run first-time setup. Remove it once setup is done' },
+  { name: 'CRON_SECRET', bytes: 24, kind: 'token', why: 'Lets Vercel run the nightly job' },
+];
+
+function randomValue(bytes: number, kind: 'hex' | 'token'): string {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  if (kind === 'hex') return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * Makes the secret values in the visitor's own browser, with the browser's secure random generator. Nothing is sent anywhere, so a
+ * person without a developer's computer can still set the deployment up. The values are not stored: they are gone when the page closes.
+ */
+function SecretsHelper() {
+  const [values, setValues] = useState<Record<string, string> | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const make = () => setValues(Object.fromEntries(SECRETS.map((x) => [x.name, randomValue(x.bytes, x.kind)])));
+  const copy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      setTimeout(() => setCopied((c) => (c === key ? null : c)), 1800);
+    } catch { /* the value is selected when clicked, so it can still be copied by hand */ }
+  };
+  if (!values) {
+    return (
+      <div className="rounded-xl border border-ink-100 p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-ink"><KeyRound className="h-4 w-4 text-gold-600" /> No developer tools needed</p>
+        <p className="mt-1 text-sm text-ink-500">Make the six secret values here. They are created in your browser and are not sent to anyone, including us.</p>
+        <Button className="mt-3" variant="gold" icon={<KeyRound className="h-4 w-4" />} onClick={make}>Make my secret values</Button>
+      </div>
+    );
+  }
+  const all = SECRETS.map((x) => `${x.name}=${values[x.name]}`).join('\n');
+  return (
+    <div className="space-y-3 rounded-xl border border-gold-300 bg-gold-50 p-4">
+      <Banner tone="warn" title="Copy these now">They exist only on this screen. Save them in a password manager first: reloading the page makes different values, and the document key cannot be recovered if it is lost.</Banner>
+      <Button full variant="primary" icon={<ClipboardCopy className="h-4 w-4" />} onClick={() => void copy('all', all)}>{copied === 'all' ? 'Copied: paste into the first box in Vercel' : 'Copy all six lines for Vercel'}</Button>
+      <p className="text-xs text-ink-500">In Vercel open <b>Settings, Environment Variables</b>, click into the first <b>Key</b> box and paste. Vercel splits the lines into six variables. Tick <b>Production</b> only. Do not add a variable called NODE_ENV.</p>
+      <ul className="space-y-2">
+        {SECRETS.map((x) => (
+          <li key={x.name} className="rounded-lg bg-white p-3">
+            <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs font-bold text-ink">{x.name}</span><button type="button" className="text-xs font-semibold text-brand-700 hover:underline" onClick={() => void copy(x.name, values[x.name]!)}>{copied === x.name ? 'Copied' : 'Copy'}</button></div>
+            <input readOnly aria-label={x.name} value={values[x.name]} onFocus={(e) => e.currentTarget.select()} className="mt-1 w-full rounded border border-ink-100 bg-ink-50 px-2 py-1 font-mono text-[11px] text-ink-700" />
+            <p className="mt-1 text-xs text-ink-400">{x.why}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-500">Also add <b>DATABASE_URL</b>: in Supabase open your project, click <b>Connect</b>, choose <b>Transaction pooler</b>, copy the string and replace [YOUR-PASSWORD] with your database password.</p>
+      <button type="button" className="text-xs font-semibold text-ink-500 hover:underline" onClick={() => { if (window.confirm('Make new values? The ones shown now will no longer be the ones you copied.')) make(); }}>Make new values</button>
+    </div>
+  );
 }
 
 /**
@@ -81,7 +142,7 @@ export function FirstRun() {
               <ul className="space-y-2 rounded-xl bg-ink-50 p-4 text-sm">
                 {s.problems.map((p) => <li key={p} className="flex items-start gap-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-gold-500" /><span>{p}</span></li>)}
               </ul>
-              <p className="text-sm text-ink-500">Generate the secret values with <Code>npm run keys</Code> on your computer. Keep a copy in a password manager: if the document key is lost, stored documents cannot be opened again.</p>
+              <SecretsHelper />
               <Button full variant="outline" icon={<ServerCog className="h-4 w-4" />} loading={q.isFetching} onClick={() => void recheck()}>Check again</Button>
             </div>
           )}

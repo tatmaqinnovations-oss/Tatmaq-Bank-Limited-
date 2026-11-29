@@ -148,7 +148,7 @@ export function WithdrawPage() {
 
       <StepUpModal
         open={confirming} onClose={() => setConfirming(false)} title="Confirm withdrawal" confirmLabel="Withdraw"
-        summary={preview && <div className="rounded-xl bg-ink-50 p-4 text-center"><p className="text-xs font-semibold text-ink-400">You are withdrawing</p><p className="text-3xl font-extrabold tabular-nums">{fmtMoney(preview.amount, preview.currency)}</p><p className="text-xs text-ink-400">{humanize(method)}{preview.charges.total > 0 ? ` · charges ${fmtMoney(preview.charges.total, preview.currency)}` : ' · no charges'}</p></div>}
+        summary={preview && <div className="rounded-xl bg-ink-50 p-4 text-center"><p className="text-xs font-semibold text-ink-400">You are withdrawing</p><p className="font-display text-3xl font-bold tabular-nums">{fmtMoney(preview.amount, preview.currency)}</p><p className="text-xs text-ink-400">{humanize(method)}{preview.charges.total > 0 ? ` · charges ${fmtMoney(preview.charges.total, preview.currency)}` : ' · no charges'}</p></div>}
         run={(auth, key) => post('/me/withdrawals', { ...body, ...auth }, key)}
         onDone={(r: any) => { setConfirming(false); setDone(r); setAmount(''); setPreview(null); }}
       />

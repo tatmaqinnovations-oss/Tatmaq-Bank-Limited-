@@ -5,6 +5,7 @@ import { get } from '../../lib/api';
 import { pct } from '../../lib/format';
 import { useAuth } from '../../state/auth';
 import { Logo } from '../../components/ui';
+import { DisplayPicker } from '../../components/DisplayToggle';
 import { ModeBanner } from '../../components/layout';
 
 /** What the page may promise depends on the installation: before launch it describes how Tatmaq will work, in the future tense. */
@@ -56,7 +57,7 @@ export function Landing() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-10 lg:grid-cols-2 lg:pb-28 lg:pt-16">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-gold-300">{config?.simulation ? <FlaskConical className="h-3.5 w-3.5" /> : null} Fair banking for Zimbabwe{config?.simulation ? ' · working simulation' : soon ? ' · opening soon' : ''}</span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl">The bank that lets you <span className="text-gold-400">keep</span> what you earn.</h1>
+            <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">The bank that lets you <span className="text-gold-400">keep</span> what you earn.</h1>
             <p className="mt-5 max-w-xl text-lg text-brand-100">Savings that pay interest, loans with the full cost on the first page, and charges you can read in a minute. Built for people whose money is hard-earned.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               {canRegister
@@ -65,26 +66,26 @@ export function Landing() {
               <Link to="/tariff" className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-6 py-3.5 text-base font-bold transition hover:bg-white/10">See every rate and charge</Link>
             </div>
             <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/15 pt-6">
-              <div><dt className="text-xs text-brand-200">Deposits</dt><dd className="text-2xl font-extrabold">Free</dd></div>
-              <div><dt className="text-xs text-brand-200">Fixed deposits up to</dt><dd className="text-2xl font-extrabold">{best ? `${pct(best, 1)} a year` : '-'}</dd></div>
-              <div><dt className="text-xs text-brand-200">Loans from</dt><dd className="text-2xl font-extrabold">{pct(loan, 1)} a month</dd></div>
+              <div><dt className="text-xs text-brand-200">Deposits</dt><dd className="font-display text-2xl font-bold">Free</dd></div>
+              <div><dt className="text-xs text-brand-200">Fixed deposits up to</dt><dd className="font-display text-2xl font-bold">{best ? `${pct(best, 1)} a year` : '-'}</dd></div>
+              <div><dt className="text-xs text-brand-200">Loans from</dt><dd className="font-display text-2xl font-bold">{pct(loan, 1)} a month</dd></div>
             </dl>
           </div>
 
           <div className="relative mx-auto w-full max-w-sm">
-            <div className="rounded-[2rem] border border-white/15 bg-white/10 p-3 shadow-pop backdrop-blur">
-              <div className="rounded-[1.5rem] bg-white p-5 text-ink">
+            <div className="rounded-3xl border border-white/15 bg-white/10 p-3 shadow-pop backdrop-blur">
+              <div className="rounded-2xl bg-white p-5 text-ink">
                 <div className="flex items-center justify-between"><Logo size={28} />{config?.simulation ? <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-600">Simulation</span> : soon ? <span className="rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-gold-600">Preview</span> : null}</div>
                 <p className="mt-6 text-xs font-semibold text-ink-400">How your savings grow</p>
                 <div className="mt-3 space-y-3">
                   {savings.slice(0, 3).map((p: any) => (
                     <div key={p.id} className="flex items-center justify-between rounded-2xl bg-ink-50 p-3.5">
                       <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><PiggyBank className="h-5 w-5" /></span><div><p className="text-sm font-bold leading-tight">{p.name.replace(' (USD)', '')}</p><p className="text-xs text-ink-400">{p.termDays ? `Locked ${p.termDays} days` : 'Withdraw any time'}</p></div></div>
-                      <p className="text-lg font-extrabold text-brand-700">{pct(p.annualRateBps)}</p>
+                      <p className="font-display text-lg font-bold text-brand-700">{pct(p.annualRateBps)}</p>
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-4 text-white"><p className="text-xs text-brand-100">Send money to anyone with a Tatmaq account</p><p className="mt-1 text-lg font-extrabold">Instant, and free</p></div>
+                <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-4 text-white"><p className="text-xs text-brand-100">Send money to anyone with a Tatmaq account</p><p className="font-display mt-1 text-lg font-bold">Instant, and free</p></div>
               </div>
             </div>
           </div>
@@ -145,6 +146,7 @@ export function Landing() {
           <Logo size={26} />
           <div className="flex gap-5 font-semibold"><Link to="/tariff" className="hover:text-ink">Rates and charges</Link><Link to="/terms" className="hover:text-ink">Terms</Link><Link to="/privacy" className="hover:text-ink">Privacy</Link><Link to="/login" className="hover:text-ink">Sign in</Link>{canRegister && <Link to="/register" className="hover:text-ink">Open an account</Link>}</div>
           <p>Tatmaq Bank Limited · Zimbabwe</p>
+          <div className="w-full sm:w-auto"><DisplayPicker /></div>
         </div>
       </footer>
     </div>

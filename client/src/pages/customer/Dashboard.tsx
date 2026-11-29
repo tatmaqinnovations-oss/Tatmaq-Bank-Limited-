@@ -75,7 +75,7 @@ function Content({ d }: { d: any }) {
               </div>
             )}
           </div>
-          <p className="mt-1 text-4xl font-extrabold tabular-nums tracking-tight sm:text-5xl">{fmtMoney(available, cur)}</p>
+          <p className="mt-1 font-display text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{fmtMoney(available, cur)}</p>
           <p className="mt-1 text-sm text-brand-100">Total across your accounts <b className="tabular-nums text-white">{fmtMoney(total, cur)}</b>{total !== available && <span> · {fmtMoney(total - available, cur)} on hold</span>}</p>
           {main && (
             <button onClick={() => { navigator.clipboard?.writeText(main.accountNumber); toast.info('Account number copied'); }} className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-brand-50 transition hover:bg-white/20">
@@ -177,7 +177,7 @@ function Content({ d }: { d: any }) {
           ) : (
             <>
               <p className="px-5 pt-1 text-xs font-semibold uppercase tracking-wide text-ink-400">Outstanding</p>
-              <p className="px-5 text-3xl font-extrabold tabular-nums tracking-tight">{fmtMoney(outstanding, cur)}</p>
+              <p className="px-5 font-display text-3xl font-bold tabular-nums tracking-tight">{fmtMoney(outstanding, cur)}</p>
               <ul className="mt-2 divide-y divide-ink-100 border-t border-ink-100">
                 {loans.map((l: any) => (
                   <li key={l.id}>

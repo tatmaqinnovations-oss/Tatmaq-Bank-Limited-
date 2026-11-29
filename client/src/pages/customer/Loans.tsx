@@ -59,7 +59,7 @@ export function LoansPage() {
                       {l.status === 'ACTIVE' ? (l.daysPastDue > 0 ? <Badge tone="red">{l.daysPastDue} days late</Badge> : <Badge tone="green">On track</Badge>) : <StatusBadge status={l.status} />}
                     </div>
                     <p className="mt-4 text-xs font-semibold text-ink-400">Still to repay (principal)</p>
-                    <p className="text-3xl font-extrabold tabular-nums tracking-tight">{fmtMoney(l.principalOutstanding, l.currency)}</p>
+                    <p className="font-display text-3xl font-bold tabular-nums tracking-tight">{fmtMoney(l.principalOutstanding, l.currency)}</p>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink-50"><div className="h-full rounded-full bg-brand-600" style={{ width: `${repaid}%` }} /></div>
                     <p className="mt-1.5 flex justify-between text-xs text-ink-400"><span>{repaid}% repaid of {fmtMoney(l.principal, l.currency)}</span><span>{fmtMoney(l.instalment, l.currency)} a month</span></p>
                   </Card>

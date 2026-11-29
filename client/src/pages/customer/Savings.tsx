@@ -32,7 +32,7 @@ export function SavingsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-4 p-5">
                   <div>
                     <p className="flex items-center gap-2 text-sm font-bold text-ink-500">{a.category === 'FIXED_TERM' ? <Lock className="h-4 w-4" /> : <PiggyBank className="h-4 w-4" />}{a.nickname ?? a.productName}</p>
-                    <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
+                    <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
                     <p className="mt-0.5 text-xs text-ink-400">{a.accountNumber} · {a.currency}</p>
                   </div>
                   <div className="text-right">
@@ -68,7 +68,7 @@ export function SavingsPage() {
             {list.map((p) => (
               <Card key={p.id} className="flex flex-col p-5">
                 <div className="flex items-start justify-between"><Badge tone={p.category === 'FIXED_TERM' ? 'purple' : 'teal'}>{p.category === 'FIXED_TERM' ? `${p.termDays} days locked` : 'Flexible'}</Badge><span className="text-xs font-bold text-ink-400">{p.currency}</span></div>
-                <p className="mt-3 text-4xl font-extrabold tracking-tight text-brand-700">{pct(p.annualRateBps)}<span className="ml-1 text-sm font-semibold text-ink-400">a year</span></p>
+                <p className="font-display mt-3 text-4xl font-bold tracking-tight text-brand-700">{pct(p.annualRateBps)}<span className="ml-1 text-sm font-semibold text-ink-400">a year</span></p>
                 <p className="mt-1 text-sm font-bold">{p.name}</p>
                 <p className="mt-1 flex-1 text-xs text-ink-400">{p.description} {p.minOpeningDeposit > 0 && <>Minimum {fmtMoney(p.minOpeningDeposit, p.currency)}.</>} {p.interestExplanation}{p.earlyWithdrawalPenaltyBps > 0 && ' Closing early forfeits interest.'}</p>
                 <Button className="mt-4" variant="outline" full onClick={() => setOpening(p)}>Open this</Button>

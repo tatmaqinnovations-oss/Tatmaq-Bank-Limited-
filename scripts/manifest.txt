@@ -12,7 +12,9 @@ client/postcss.config.js
 client/public/favicon.svg
 client/public/logo.svg
 client/public/manifest.webmanifest
+client/public/theme-init.js
 client/src/App.tsx
+client/src/components/DisplayToggle.tsx
 client/src/components/PeriodSummary.tsx
 client/src/components/authenticator.tsx
 client/src/components/layout.tsx
@@ -72,6 +74,7 @@ client/src/pages/shared/Notifications.tsx
 client/src/pages/shared/Security.tsx
 client/src/pages/shared/Setup.tsx
 client/src/state/auth.tsx
+client/src/state/display.ts
 client/tailwind.config.js
 client/tsconfig.json
 client/vite.config.ts
@@ -92,6 +95,7 @@ e2e/tour.mjs
 package-lock.json
 package.json
 scripts/build-api.mjs
+scripts/check-contrast.mjs
 scripts/check-upload.mjs
 scripts/dev-mailbox.mjs
 scripts/keys.mjs

@@ -9,8 +9,8 @@ export const cx = clsx;
 export function Logo({ size = 36, light = false, text = true }: { size?: number; light?: boolean; text?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <img src="/logo.svg" width={size} height={size} alt="" className="rounded-xl" />
-      {text && <span className={cx('text-xl font-extrabold tracking-tight', light ? 'text-white' : 'text-ink')}>Tatmaq</span>}
+      <img src="/logo.svg" width={size} height={size} alt="" className="rounded-lg" />
+      {text && <span className={cx('font-display text-xl font-bold tracking-[0.01em]', light ? 'text-white' : 'text-ink')}>Tatmaq</span>}
     </span>
   );
 }
@@ -87,7 +87,7 @@ export function Stat({ label, value, hint, icon, tone = 'teal' }: { label: strin
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">{label}</p>
         {icon && <span className={cx('flex h-8 w-8 items-center justify-center rounded-lg', t)}>{icon}</span>}
       </div>
-      <p className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight text-ink">{value}</p>
+      <p className="font-display mt-2 text-2xl font-bold tabular-nums tracking-tight text-ink">{value}</p>
       {hint && <p className="mt-1 text-xs text-ink-400">{hint}</p>}
     </Card>
   );

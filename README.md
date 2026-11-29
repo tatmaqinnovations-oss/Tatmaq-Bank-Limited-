@@ -88,6 +88,8 @@ Password `Demo-Pass-2026!`, transaction PIN `2468`. Staff always get a one-time 
 
 **Admin portal** (`/admin`): dashboard with every KPI and charts (including revenue and expenses), approvals queue, customers and KYC, account views with statements, deposits, withdrawals (cash handed over against the customer's acknowledgement), the general journal with customer transfers and manual adjustments, loans (review, decision, agreement, payout, arrears), savings products (including how interest is calculated) and interest runs, common fund, charges and limits, cards, overdraft facilities, 14 financial reports, reconciliation and **settlement monitoring**, compliance alerts, audit trail with integrity check, staff and **role permissions**, go-live checklist and two-person go-live, settings and **encrypted backups**, system health, bank statement import, and (demo only) simulation tools.
 
+**Two displays**: the whole interface comes in a **Classic** look (warm paper, Oxford navy and brass) and an **Executive** look (deep navy and gold), switched by a small control in every layout and remembered per device. See `docs/architecture.md`.
+
 **Public**: landing page, registration (opened by an administrator once counsel has approved the terms), password reset, a rates-and-charges page generated from the live tariff, and the customer terms and privacy notice.
 
 Roles: Super Administrator, Banking Administrator, Finance Officer / Accountant, Customer. Nobody approves their own work: reviewers cannot approve, approvers cannot pay out, requesters cannot decide their own requests.

@@ -2,10 +2,13 @@ import PDFDocument from 'pdfkit';
 import '../lib/pdfFonts';
 import { Currency, formatMinor } from '../lib/money';
 
-const INK = '#0E1B2C';
-const BRAND = '#0F766E';
-const MUTED = '#64748B';
-const RULE = '#E2E8F0';
+// The documents use the Executive palette (navy and gold on white) in both displays: paperwork does not switch looks.
+const INK = '#0D1A2D';
+const BRAND = '#1B3B6B';
+const GOLD = '#B58728';
+const MUTED = '#5A6B85';
+const RULE = '#DDE3EC';
+const SHADE = '#F4F6FA';
 
 type Doc = InstanceType<typeof PDFDocument>;
 
@@ -51,12 +54,13 @@ function render(frame: Frame, build: (doc: Doc) => void): Promise<Buffer> {
 
 function header(doc: Doc, f: Frame) {
   doc.rect(50, 42, 30, 30).fill(BRAND);
-  doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(20).text('T', 58, 47, { lineBreak: false });
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(18).text('TATMAQ', 90, 44, { lineBreak: false });
+  doc.fillColor('#FFFFFF').font('Times-Bold').fontSize(21).text('T', 59, 46, { lineBreak: false });
+  doc.rect(56, 66, 18, 1.2).fill(GOLD);
+  doc.fillColor(INK).font('Times-Bold').fontSize(19).text('TATMAQ', 90, 43, { lineBreak: false, characterSpacing: 1.6 });
   doc.fillColor(MUTED).font('Helvetica').fontSize(8).text('Digital member banking, savings and lending', 90, 63, { lineBreak: false });
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(13).text(f.title, 300, 44, { width: 245, align: 'right' });
+  doc.fillColor(INK).font('Times-Bold').fontSize(14).text(f.title, 300, 43, { width: 245, align: 'right' });
   doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(f.reference, 300, 62, { width: 245, align: 'right' });
-  doc.moveTo(50, 88).lineTo(545, 88).strokeColor(RULE).lineWidth(1).stroke();
+  doc.moveTo(50, 88).lineTo(545, 88).strokeColor(GOLD).lineWidth(1.2).stroke();
   doc.y = 104;
   doc.x = 50;
 }
@@ -81,7 +85,7 @@ function section(doc: Doc, text: string) {
 function table(doc: Doc, cols: Array<{ title: string; width: number; align?: 'left' | 'right' }>, rows: string[][]) {
   const draw = (cells: string[], bold: boolean, shade: boolean) => {
     const y = doc.y;
-    if (shade) doc.rect(50, y - 2, 495, 15).fill('#F1F5F9');
+    if (shade) doc.rect(50, y - 2, 495, 15).fill(SHADE);
     let x = 50;
     cells.forEach((c, i) => {
       doc.fillColor(INK).font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).text(c, x + 3, y, { width: cols[i].width - 6, align: cols[i].align ?? 'left', lineBreak: false });
@@ -119,7 +123,7 @@ export interface ReceiptData {
 export function renderReceipt(d: ReceiptData): Promise<Buffer> {
   return render({ title: d.kindLabel, reference: d.reference, generatedAt: d.generatedAt ?? new Date(), simulated: d.simulated }, (doc) => {
     doc.fillColor(MUTED).font('Helvetica').fontSize(9).text('Amount', 50, doc.y);
-    doc.fillColor(INK).font('Helvetica-Bold').fontSize(26).text(money(d.amount, d.currency), 50, doc.y);
+    doc.fillColor(INK).font('Times-Bold').fontSize(28).text(money(d.amount, d.currency), 50, doc.y);
     doc.moveDown(0.8);
     kv(doc, [
       ['Customer', d.customerName], ['Account number', d.accountNumber], ['Reference', d.reference], ['Date and time', fmtDate(d.date)], ['Status', d.status], ...d.rows,

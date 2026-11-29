@@ -26,7 +26,7 @@ export function AccountsPage() {
                   <StatusBadge status={a.status} />
                 </div>
                 <p className="mt-4 text-sm font-semibold text-ink-400">{a.nickname ?? humanize(a.category)}</p>
-                <p className="text-3xl font-extrabold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
+                <p className="font-display text-3xl font-bold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
                 <p className="mt-1 text-xs text-ink-400">{a.accountNumber} · {a.currency}{a.annualRateBps > 0 && <> · {pct(a.annualRateBps)} p.a.</>}</p>
               </Card>
             ))}
@@ -59,7 +59,7 @@ export function AccountDetail() {
             <div className="grid gap-5 lg:grid-cols-3">
               <Card className="bg-gradient-to-br from-brand-700 to-brand-900 p-6 text-white lg:col-span-2">
                 <p className="text-sm font-semibold text-brand-100">Balance</p>
-                <p className="mt-1 text-4xl font-extrabold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
+                <p className="mt-1 font-display text-4xl font-bold tabular-nums tracking-tight">{fmtMoney(a.ledger, a.currency)}</p>
                 <p className="mt-1 text-sm text-brand-100">Available <b className="text-white">{fmtMoney(a.available, a.currency)}</b>{a.holds > 0 && <> · on hold {fmtMoney(a.holds, a.currency)}</>}</p>
                 <button onClick={() => { navigator.clipboard?.writeText(a.accountNumber); toast.info('Account number copied'); }} className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20">Account {a.accountNumber} <Copy className="h-3.5 w-3.5" /></button>
               </Card>

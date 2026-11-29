@@ -8,6 +8,7 @@ import { fmtDate, fmtMoney, humanize, pct, type Currency } from '../../lib/forma
 import { Card, CardHeader, PageHeader, Stat } from '../../components/ui';
 import { Async } from '../../components/shared';
 import { CurrencyTabs } from './parts';
+import { useThemeColors } from '../../state/display';
 
 const ATTENTION: Array<{ key: string; label: string; to: string; icon: typeof Users }> = [
   { key: 'customerApplications', label: 'New customer applications', to: '/admin/customers?status=PENDING_APPROVAL', icon: UserPlus },
@@ -21,10 +22,10 @@ const ATTENTION: Array<{ key: string; label: string; to: string; icon: typeof Us
   { key: 'interestRuns', label: 'Interest runs in draft', to: '/admin/savings', icon: TrendingUp },
 ];
 
-const BUCKET_COLOR: Record<string, string> = { CURRENT: '#0f9d8a', WATCH: '#e8b930', SUBSTANDARD: '#f08a24', DOUBTFUL: '#dc4a3d', LOSS: '#7f1d1d' };
-
 export function AdminDashboard() {
   const [cur, setCur] = useState<Currency>('USD');
+  const c = useThemeColors(); // chart colours follow the chosen display
+  const bucketColor: Record<string, string> = { CURRENT: c.brand, WATCH: c.gold, SUBSTANDARD: '#d9731a', DOUBTFUL: '#c2410c', LOSS: '#7f1d1d' };
   const q = useQuery({ queryKey: ['admin-dashboard', cur], queryFn: () => get<any>(`/admin/dashboard?currency=${cur}`) });
   const axis = (v: number) => fmtMoney(v, cur, { hideCurrency: true }).replace(/\.00$/, '');
 
@@ -47,6 +48,9 @@ export function AdminDashboard() {
                         <span className="flex-1 text-sm font-semibold">{a.label}</span><span className="rounded-full bg-gold-400 px-2.5 py-0.5 text-sm font-extrabold">{d.pending[a.key]}</span>
                       </Link>
                     ))}
+                    {/* The hairlines are the grid's own background, so any unused cell in the last row would show as a grey block: fill it. */}
+                    {Array.from({ length: (2 - (queue.length % 2)) % 2 }, (_, i) => <div key={`f2-${i}`} aria-hidden className="hidden bg-white sm:block lg:hidden" />)}
+                    {Array.from({ length: (3 - (queue.length % 3)) % 3 }, (_, i) => <div key={`f3-${i}`} aria-hidden className="hidden bg-white lg:block" />)}
                   </div>
                 )}
               </Card>
@@ -76,15 +80,15 @@ export function AdminDashboard() {
                   <div className="h-72 px-2 pb-4 pt-2">
                     <ResponsiveContainer>
                       <BarChart data={d.monthly} margin={{ left: 4, right: 12 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebea" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke={c.grid} vertical={false} />
                         <XAxis dataKey="month" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
                         <YAxis tickFormatter={axis} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={70} />
-                        <Tooltip formatter={(v) => fmtMoney(Number(v), cur)} cursor={{ fill: '#f3f6f6' }} />
+                        <Tooltip formatter={(v) => fmtMoney(Number(v), cur)} cursor={{ fill: c.cursor }} />
                         <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                        <Bar dataKey="deposits" name="Deposits" fill="#0f9d8a" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="withdrawals" name="Withdrawals" fill="#173a40" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="disbursed" name="Loans paid out" fill="#e8b930" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="repaid" name="Repaid" fill="#7ccfc2" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="deposits" name="Deposits" fill={c.brand} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="withdrawals" name="Withdrawals" fill={c.navy} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="disbursed" name="Loans paid out" fill={c.gold} radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="repaid" name="Repaid" fill={c.brandLight} radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -96,7 +100,7 @@ export function AdminDashboard() {
                       <ResponsiveContainer>
                         <PieChart>
                           <Pie data={d.loanBuckets} dataKey="principal" nameKey="bucket" innerRadius={55} outerRadius={90} paddingAngle={3}>
-                            {d.loanBuckets.map((b: any) => <Cell key={b.bucket} fill={BUCKET_COLOR[b.bucket] ?? '#94a3b8'} />)}
+                            {d.loanBuckets.map((b: any) => <Cell key={b.bucket} fill={bucketColor[b.bucket] ?? '#94a3b8'} />)}
                           </Pie>
                           <Tooltip formatter={(v, n) => [fmtMoney(Number(v), cur), humanize(String(n))]} />
                           <Legend iconType="circle" formatter={(v) => humanize(String(v))} wrapperStyle={{ fontSize: 12 }} />
@@ -113,12 +117,12 @@ export function AdminDashboard() {
                   <div className="h-60 px-2 pb-4 pt-2">
                     <ResponsiveContainer>
                       <BarChart data={d.monthly} margin={{ left: 4, right: 12 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e6ebea" vertical={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke={c.grid} vertical={false} />
                         <XAxis dataKey="month" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
                         <YAxis tickFormatter={axis} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={70} />
-                        <Tooltip formatter={(v) => fmtMoney(Number(v), cur)} cursor={{ fill: '#f3f6f6' }} />
+                        <Tooltip formatter={(v) => fmtMoney(Number(v), cur)} cursor={{ fill: c.cursor }} />
                         <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                        <Bar dataKey="income" name="Revenue" fill="#0f9d8a" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="income" name="Revenue" fill={c.brand} radius={[4, 4, 0, 0]} />
                         <Bar dataKey="expenses" name="Expenses" fill="#dc4a3d" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -129,12 +133,12 @@ export function AdminDashboard() {
                 <div className="h-56 px-2 pb-4 pt-2">
                   <ResponsiveContainer>
                     <AreaChart data={d.dailyDeposits} margin={{ left: 4, right: 12 }}>
-                      <defs><linearGradient id="dep" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0f9d8a" stopOpacity={0.35} /><stop offset="100%" stopColor="#0f9d8a" stopOpacity={0} /></linearGradient></defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e6ebea" vertical={false} />
+                      <defs><linearGradient id="dep" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c.brand} stopOpacity={0.35} /><stop offset="100%" stopColor={c.brand} stopOpacity={0} /></linearGradient></defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke={c.grid} vertical={false} />
                       <XAxis dataKey="day" tickFormatter={(v) => fmtDate(v).slice(0, 6)} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
                       <YAxis tickFormatter={axis} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={70} />
                       <Tooltip formatter={(v) => fmtMoney(Number(v), cur)} labelFormatter={(l) => fmtDate(String(l))} />
-                      <Area type="monotone" dataKey="deposits" name="Deposits" stroke="#0f9d8a" strokeWidth={2.5} fill="url(#dep)" />
+                      <Area type="monotone" dataKey="deposits" name="Deposits" stroke={c.brand} strokeWidth={2.5} fill="url(#dep)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>

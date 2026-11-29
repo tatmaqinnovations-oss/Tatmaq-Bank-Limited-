@@ -27,6 +27,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The runner image carries whatever PostgreSQL tools GitHub ships (18 on Ubuntu 26.04), and pg_restore refuses to restore into an older
+      # server. Use tools of the same major version as the database service above, so the backup tests behave the same everywhere.
+      - name: Install the PostgreSQL 15 client (matches the database service)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-15
+          echo "/usr/lib/postgresql/15/bin" >> "$GITHUB_PATH"
       - run: npm ci
       - name: The file list used to check uploads is current
         run: |
@@ -37,6 +48,8 @@ jobs:
           fi
       - name: Type check
         run: npm run typecheck
+      - name: Colours are readable in both displays
+        run: npm run check:contrast
       - name: Tests
         run: npm test
       - name: Build the web app

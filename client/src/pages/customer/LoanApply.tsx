@@ -28,7 +28,7 @@ export function QuoteCard({ quote, currency }: { quote: any; currency: 'USD' | '
   return (
     <div className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white">
       <p className="text-xs font-semibold text-brand-100">You pay each month</p>
-      <p className="text-4xl font-extrabold tabular-nums tracking-tight">{fmtMoney(quote.instalment, currency)}</p>
+      <p className="font-display text-4xl font-bold tabular-nums tracking-tight">{fmtMoney(quote.instalment, currency)}</p>
       <p className="mt-0.5 text-xs text-brand-100">for {quote.termMonths} months, first payment {fmtDate(quote.firstDueDate)}</p>
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-sm">
         <div><p className="text-xs text-brand-100">Interest</p><b className="tabular-nums">{fmtMoney(quote.totalInterest, currency)}</b></div>
