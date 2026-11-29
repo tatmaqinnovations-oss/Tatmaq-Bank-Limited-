@@ -28,7 +28,8 @@ import { accountSnapshot } from '../services/ledger';
 import { acceptAgreement, decideApplication, disburseLoan, issueAgreement, reviewApplication, submitApplication } from '../services/loans';
 import { repayLoan } from '../services/loanOps';
 import { approveInterestRun, listInterestRuns, payInterestRun } from '../services/interest';
-import { approveCard, requestCard, simulateCardAuthorisation } from '../services/cards';
+import { activateCard, approveCard, requestCard, simulateCardAuthorisation } from '../services/cards';
+import { acceptPayment } from '../services/qrpay';
 import { runEndOfDay } from '../services/eod';
 import { storeDocument } from '../services/documents';
 import { autoMatch, injectStatementException } from '../services/recon';
@@ -224,6 +225,14 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
       const phys = byName('Tariro');
       const pc = await requestCard({ accountId: usd(phys).id, type: 'PHYSICAL' }, phys.actor, NO_CTX);
       await approveCard(pc.id, officer, NO_CTX);
+      // Her card arrives and she activates it; Tafara runs a hardware shop and takes QR card payments, so the demo can show both sides.
+      const code = (await one<any>(pool, 'SELECT public_code FROM cards WHERE id = $1', [pc.id]))!.public_code as string;
+      await activateCard(pc.id, { last4: code.slice(-4), pin: PIN }, phys.actor, NO_CTX);
+      const shop = byName('Tafara');
+      await query(pool, 'UPDATE customers SET merchant_enabled = TRUE, merchant_enabled_at = now(), merchant_enabled_by = $2 WHERE id = $1', [shop.customerId, admin.userId]);
+      for (const [amount, reference] of [[1_850, 'Paint and brushes'], [3_200, 'Cement, 2 bags']] as const) {
+        await acceptPayment({ code, amount, pin: PIN, reference }, shop.actor, NO_CTX).catch(() => undefined);
+      }
     }
     if (d === 9) {
       const apps: Array<[string, number, number, number]> = [['Tariro', 30_000, 6, 1], ['Blessing', 50_000, 8, 2], ['Kudzai', 20_000, 4, 1], ['Simba', 25_000, 5, 1]];
@@ -290,7 +299,7 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
   await setSetting(pool, 'system.auto_advance', true, null);
   await query(pool, `INSERT INTO system_settings (key, value) VALUES ('demo.hints', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({
     password: PASSWORD, pin: PIN,
-    customers: [{ label: 'Tariro Mutasa (savings, loan, cards)', identifier: 'tariro@demo.tatmaq.test' }, { label: 'Blessing Ncube (savings, loan)', identifier: 'blessing@demo.tatmaq.test' }, { label: 'Kudzai Mapfumo (loan in arrears)', identifier: 'kudzai@demo.tatmaq.test' }, { label: 'Tapiwa Marufu (application pending)', identifier: 'tapiwa@demo.tatmaq.test' }],
+    customers: [{ label: 'Tariro Mutasa (savings, loan, cards)', identifier: 'tariro@demo.tatmaq.test' }, { label: 'Blessing Ncube (savings, loan)', identifier: 'blessing@demo.tatmaq.test' }, { label: 'Tafara Zulu (hardware shop: takes QR card payments)', identifier: 'tafara@demo.tatmaq.test' }, { label: 'Kudzai Mapfumo (loan in arrears)', identifier: 'kudzai@demo.tatmaq.test' }, { label: 'Tapiwa Marufu (application pending)', identifier: 'tapiwa@demo.tatmaq.test' }],
     staff: [{ label: 'Super Administrator', identifier: 'admin@demo.tatmaq.test' }, { label: 'Banking Administrator', identifier: 'officer@demo.tatmaq.test' }, { label: 'Finance Officer', identifier: 'finance@demo.tatmaq.test' }, { label: 'Accountant (second finance officer)', identifier: 'accountant@demo.tatmaq.test' }],
   })]);
   const summary = await one<any>(pool, `SELECT (SELECT count(*) FROM journal_entries) AS entries, (SELECT count(*) FROM customers) AS customers, (SELECT count(*) FROM loans) AS loans`);

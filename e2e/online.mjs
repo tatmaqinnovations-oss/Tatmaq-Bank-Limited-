@@ -217,6 +217,7 @@ const c = await launch({ width: 390, height: 844 });
 problems.push(...c.problems);
 open.push(c.page);
 let customerId;
+let physicalCardId;
 {
   const { page } = c;
   await page.goto('/register');
@@ -281,8 +282,27 @@ let customerId;
   check('the deposit page explains instead of offering a form', (await seen(page, 'Opens when Tatmaq goes live')) && (await page.getByRole('button', { name: 'Submit deposit' }).count()) === 0);
   const refused = await api(page, 'POST', '/me/deposits', { accountId: 1, amount: 1000, channel: 'BANK_TRANSFER' }, { 'idempotency-key': `e2e-${stamp}-locked` });
   check('and the server refuses the request itself (423)', refused.status === 423 && refused.data.error?.code === 'MONEY_LOCKED', JSON.stringify(refused.data).slice(0, 120));
+  // Tatmaq's own QR cards need no outside partner, so they can be made, printed and handed out before launch. Paying with them waits for go-live.
+  const mine = await api(page, 'GET', '/me/accounts');
+  const accountId = mine.data.accounts[0].id;
+  const virtual = await api(page, 'POST', '/me/cards', { accountId, type: 'VIRTUAL' }, { 'idempotency-key': `e2e-${stamp}-card-v` });
+  check('a virtual QR card is issued before launch, with no fee', virtual.status === 201 && virtual.data.status === 'ACTIVE', JSON.stringify(virtual.data).slice(0, 160));
+  const requested = await api(page, 'POST', '/me/cards', { accountId, type: 'PHYSICAL' }, { 'idempotency-key': `e2e-${stamp}-card-p` });
+  check('a physical card waits for staff to approve it', requested.status === 201 && requested.data.status === 'REQUESTED', JSON.stringify(requested.data).slice(0, 160));
+  physicalCardId = requested.data.id;
+  const approved = await api(a.page, 'POST', `/admin/cards/${physicalCardId}/approve`);
+  check('staff approve it, still before launch', approved.status === 200, JSON.stringify(approved.data).slice(0, 160));
+  const print = await a.page.request.get(`${BASE}/api/admin/cards/${physicalCardId}/print`);
+  const printed = Buffer.from(await print.body());
+  check('staff print it: a real PDF, made inside the bundle', print.status() === 200 && printed.subarray(0, 5).toString() === '%PDF-' && printed.length > 5000, `${print.status()} ${printed.length} bytes`);
+  const ownCards = (await api(page, 'GET', '/me/cards')).data.cards;
+  const printedCard = ownCards.find((k) => k.id === physicalCardId);
+  check('the print is recorded, and the card is waiting to be activated', printedCard.printCount === 1 && printedCard.status === 'ISSUED', JSON.stringify(printedCard).slice(0, 200));
+  const activated = await api(page, 'POST', `/me/cards/${physicalCardId}/activate`, { last4: printedCard.publicCode.slice(-4).toLowerCase(), pin: customer.pin });
+  check('the customer activates the printed card with the end of its code and their PIN', activated.status === 200, JSON.stringify(activated.data).slice(0, 160));
   await page.goto('/app/cards');
-  check('cards say they are coming soon', await seen(page, 'Cards are coming soon'));
+  check('the cards page shows the cards and their codes, and says QR payments are not open yet', (await seen(page, /[0-9A-Z]{4} [0-9A-Z]{4} [0-9A-Z]{4}/)) && (await seen(page, 'QR card payments are not open yet')) && (await page.getByText('Cards are coming soon').count()) === 0);
+  await shot(page, 'online-07b-card-before-launch');
 }
 
 // ------------------------------------------------------------------------------------------------ 6. going live: two people
@@ -380,6 +400,34 @@ let customerId;
   check('the audit trail verifies', chain.data.valid === true);
   const sims = await api(a.page, 'GET', '/admin/sim/outbox');
   check('simulation tools do not exist on this installation', sims.status === 404 || sims.status === 403);
+
+  // Tatmaq QR cards: paying starts off, and each step is a decision by a Super Administrator.
+  const card = (await api(page, 'GET', '/me/cards')).data.cards.find((k) => k.id === physicalCardId);
+  const staffCards = await api(a.page, 'GET', '/admin/cards');
+  check('staff see only the last four characters of a card code', staffCards.data.cards.every((k) => !k.publicCode) && staffCards.data.cards.some((k) => k.id === physicalCardId && k.last4 === card.last4), JSON.stringify(staffCards.data.cards[0]).slice(0, 220));
+  const pay = (body) => api(page, 'POST', '/me/qr/pay', body, { 'idempotency-key': `e2e-${stamp}-qr-${Math.random().toString(36).slice(2)}` });
+  const money = { code: card.publicCode, amount: 100, pin: customer.pin };
+  const off = await pay(money);
+  check('QR payments are off until a Super Administrator switches them on', off.status === 403 && off.data.error?.code === 'CARD_PAYMENTS_OFF', JSON.stringify(off.data).slice(0, 160));
+  const noConfirm = await api(a.page, 'POST', '/admin/card-payments', { enabled: true });
+  check('and switching them on needs a written confirmation', noConfirm.status === 422 && noConfirm.data.error?.code === 'CONFIRMATION_REQUIRED', JSON.stringify(noConfirm.data).slice(0, 160));
+  const on = await api(a.page, 'POST', '/admin/card-payments', { enabled: true, confirmed: true });
+  check('with the confirmation they open', on.status === 200 && on.data.open === true, JSON.stringify(on.data));
+  check('the public configuration now says so', (await (await page.request.get(`${BASE}/api/public/config`)).json()).features.qrPayments === true);
+  const notMerchant = await pay(money);
+  check('a customer who is not an approved merchant cannot take a payment', notMerchant.status === 403 && notMerchant.data.error?.code === 'NOT_A_MERCHANT', JSON.stringify(notMerchant.data).slice(0, 160));
+  const flagged = await api(a.page, 'POST', `/admin/customers/${customerId}/merchant`, { enabled: true, reason: 'Online installation test' });
+  check('a Super Administrator approves the merchant', flagged.status === 200, JSON.stringify(flagged.data));
+  const own = await pay(money);
+  check('a card cannot pay its own holder: declined, and recorded', own.status === 200 && own.data.approved === false && /own account holder/.test(own.data.reason ?? ''), JSON.stringify(own.data).slice(0, 160));
+  const merchant = await api(page, 'GET', '/me/merchant');
+  check('the merchant page lists the declined attempt', merchant.data.merchant === true && merchant.data.recent.some((r) => r.status === 'DECLINED'), JSON.stringify(merchant.data).slice(0, 200));
+  check('declined attempts moved no money', (await api(page, 'GET', '/me/accounts')).data.accounts[0].available === 3000);
+  await api(a.page, 'POST', `/admin/customers/${customerId}/merchant`, { enabled: false, reason: 'End of installation test' });
+  await api(a.page, 'POST', '/admin/card-payments', { enabled: false });
+  check('both can be switched off again', (await api(a.page, 'GET', '/admin/card-payments')).data.open === false);
+  const chain2 = await api(a.page, 'GET', '/admin/audit/verify');
+  check('the audit trail still verifies, with the QR decisions in it', chain2.data.valid === true);
 }
 
 // ------------------------------------------------------------------------------------------------ 8. what the public and phones see
@@ -394,7 +442,7 @@ let customerId;
   await g.page.goto('/terms');
   check('the terms show counsel\'s published wording and version', (await seen(g.page, 'Version 2026.1')) && !(await seen(g.page, 'This wording is a draft', 1500)));
   const headers = (await g.page.request.get(`${BASE}/api/public/config`)).headers();
-  check('the API sends hardened headers', /default-src 'self'/.test(headers['content-security-policy'] ?? '') && headers['x-content-type-options'] === 'nosniff' && /frame-ancestors 'none'|DENY/.test((headers['content-security-policy'] ?? '') + (headers['x-frame-options'] ?? '')));
+  check('the API sends hardened headers', /default-src 'self'/.test(headers['content-security-policy'] ?? '') && headers['x-content-type-options'] === 'nosniff' && /camera=\(self\)/.test(headers['permissions-policy'] ?? '') && /frame-ancestors 'none'|DENY/.test((headers['content-security-policy'] ?? '') + (headers['x-frame-options'] ?? '')));
   await g.browser.close();
 
   for (const url of ['/admin/go-live', '/admin/system', '/admin/reconciliation', '/admin/staff']) {

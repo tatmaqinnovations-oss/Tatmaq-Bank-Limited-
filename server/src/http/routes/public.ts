@@ -4,6 +4,7 @@ import { adapterStatus } from '../../adapters';
 import { config } from '../../config';
 import { runtimeState } from '../../runtime';
 import { registrationOpen } from '../../services/customers';
+import { cardPaymentsOpen } from '../../services/qrpay';
 import { canLend } from '../../services/gate';
 import { currentLegal } from '../../services/legalDocs';
 import { hasAdmin } from '../../services/setup';
@@ -41,7 +42,7 @@ export const publicConfig: RequestHandler = async (_req, res) => {
     registrationOpen: await registrationOpen(pool),
     // Without an SMS provider the one-time codes arrive by email, so registration must collect one.
     emailRequired: !adapters.messaging.channels.SMS,
-    features: { moneyMovement: mode !== 'SETUP', cards: adapters.cards.available, loans: mode === 'SETUP' ? false : await canLend(pool) },
+    features: { moneyMovement: mode !== 'SETUP', cards: adapters.cards.available, qrPayments: await cardPaymentsOpen(pool), loans: mode === 'SETUP' ? false : await canLend(pool) },
     notice: sim
       ? 'SIMULATION MODE: balances, deposits, loans, interest and cards in this system are simulated. No real money moves and no real deposits are taken. Real banking starts only through an authorised structure or licensed partners.'
       : mode === 'SETUP'

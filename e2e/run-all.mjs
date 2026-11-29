@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 // Read-only checks first, then the ones that change demo data.
-const scripts = ['tour.mjs', 'blueprint.mjs', 'money-flows.mjs', 'staff-workflow.mjs', 'self-service.mjs'];
+const scripts = ['tour.mjs', 'blueprint.mjs', 'money-flows.mjs', 'qrcard.mjs', 'staff-workflow.mjs', 'self-service.mjs'];
 let failed = 0;
 for (const s of scripts) {
   console.log(`\n=== ${s}`);

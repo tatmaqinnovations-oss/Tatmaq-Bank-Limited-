@@ -69,6 +69,7 @@ describe('HTTP API', () => {
     expect(res.headers.get('x-powered-by')).toBeNull();
     expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('permissions-policy')).toBe('camera=(self), microphone=(), geolocation=(), payment=()'); // the QR scanner needs the camera, on this site only
     const cfg = await res.json();
     expect(cfg.simulation).toBe(true);
     expect(cfg.notice).toContain('SIMULATION');

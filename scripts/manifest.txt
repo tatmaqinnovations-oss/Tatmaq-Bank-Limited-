@@ -16,6 +16,8 @@ client/public/theme-init.js
 client/src/App.tsx
 client/src/components/DisplayToggle.tsx
 client/src/components/PeriodSummary.tsx
+client/src/components/QrImage.tsx
+client/src/components/QrScanner.tsx
 client/src/components/authenticator.tsx
 client/src/components/layout.tsx
 client/src/components/shared.tsx
@@ -48,6 +50,7 @@ client/src/pages/admin/System.tsx
 client/src/pages/admin/Transactions.tsx
 client/src/pages/admin/Withdrawals.tsx
 client/src/pages/admin/parts.tsx
+client/src/pages/customer/Accept.tsx
 client/src/pages/customer/Accounts.tsx
 client/src/pages/customer/Cards.tsx
 client/src/pages/customer/Dashboard.tsx
@@ -63,6 +66,7 @@ client/src/pages/customer/Send.tsx
 client/src/pages/customer/Statements.tsx
 client/src/pages/customer/Transactions.tsx
 client/src/pages/customer/Withdraw.tsx
+client/src/pages/public/CardLanding.tsx
 client/src/pages/public/FirstRun.tsx
 client/src/pages/public/Forgot.tsx
 client/src/pages/public/Landing.tsx
@@ -87,6 +91,7 @@ e2e/inbox.mjs
 e2e/lib.mjs
 e2e/money-flows.mjs
 e2e/online.mjs
+e2e/qrcard.mjs
 e2e/run-all.mjs
 e2e/self-service.mjs
 e2e/staff-workflow.mjs
@@ -117,6 +122,7 @@ server/src/db/migrations/006_interest_methods.sql
 server/src/db/migrations/007_backups.sql
 server/src/db/migrations/008_online_runtime.sql
 server/src/db/migrations/009_modes_and_security.sql
+server/src/db/migrations/010_qr_cards.sql
 server/src/db/pool.ts
 server/src/http/cookies.ts
 server/src/http/idempotency.ts
@@ -129,6 +135,7 @@ server/src/http/routes/customer.ts
 server/src/http/routes/public.ts
 server/src/http/routes/setup.ts
 server/src/index.ts
+server/src/lib/cardcode.ts
 server/src/lib/crypto.ts
 server/src/lib/dates.ts
 server/src/lib/errors.ts
@@ -177,6 +184,7 @@ server/src/services/otp.ts
 server/src/services/overdraft.ts
 server/src/services/pdf.ts
 server/src/services/products.ts
+server/src/services/qrpay.ts
 server/src/services/rbac.ts
 server/src/services/recon.ts
 server/src/services/reports.ts
@@ -208,6 +216,7 @@ server/tests/messaging.test.ts
 server/tests/modes.test.ts
 server/tests/online.test.ts
 server/tests/overdraft.test.ts
+server/tests/qrcards.test.ts
 server/tests/reports.test.ts
 server/tests/roles.test.ts
 server/tests/setup.test.ts

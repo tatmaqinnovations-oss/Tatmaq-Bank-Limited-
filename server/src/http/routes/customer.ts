@@ -18,6 +18,7 @@ import { listProducts } from '../../services/products';
 import { acceptAgreement, cancelApplication, getApplication, listApplications, listLoanProducts, previewApplication, submitApplication } from '../../services/loans';
 import { assertOwnsLoan, getLoan, listLoans, repayLoan, settleLoan, settlementQuote } from '../../services/loanOps';
 import { activateCard, listCards, ownedCardTransactions, REPLACEMENT_REASONS, replaceCard, reportCardLost, requestCard, setCardFrozen, setCardLimits, simulateCardAuthorisation } from '../../services/cards';
+import { acceptPayment, lookupCard, merchantOverview, withQrLimits } from '../../services/qrpay';
 import { loanStatementPdf } from '../../services/loanStatement';
 import { listNotifications, markAllRead, markRead } from '../../services/notifications';
 import { DOCUMENT_KINDS, listDocuments, readDocument, storeDocument } from '../../services/documents';
@@ -30,6 +31,7 @@ import { withTx } from '../../db/pool';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.storage.maxUploadBytes, files: 1 } });
 const lookupLimiter = limiter('lookup', 40, 10 * 60_000, 'Too many account look-ups. Please wait a few minutes.');
+const qrLimiter = limiter('qr', 60, 10 * 60_000, 'Too many card checks. Please wait a few minutes.');
 
 const money = z.number().int().positive().max(1_000_000_000_000);
 const pin = z.string().regex(/^\d{4,6}$/, 'Enter your 4 to 6 digit PIN');
@@ -338,13 +340,16 @@ bank.get('/loans/:id/statement', async (req, res) => {
 bank.get('/loans/repayments/:id/receipt', async (req, res) => sendFile(res, await receiptPdf('repayment', intParam(req, 'id'), req.auth!.actor, req.ctx)));
 
 // cards
-bank.get('/cards', async (req, res) => res.json({ cards: await listCards(pool, { customerId: req.auth!.actor.customerId! }) }));
+bank.get('/cards', async (req, res) => {
+  const customerId = req.auth!.actor.customerId!;
+  res.json({ cards: await withQrLimits(pool, customerId, await listCards(pool, { customerId })) });
+});
 bank.post('/cards', idempotent(async (req) => {
   const b = parse(z.object({ accountId: z.number().int().positive(), type: z.enum(['PHYSICAL', 'VIRTUAL']) }), req.body);
   return { status: 201, body: await requestCard(b, req.auth!.actor, req.ctx) };
 }));
 bank.post('/cards/:id/activate', async (req, res) => {
-  const b = parse(z.object({ last4: z.string().regex(/^\d{4}$/), pin }), req.body);
+  const b = parse(z.object({ last4: z.string().trim().regex(/^[0-9A-Za-z]{4}$/, 'Enter the last 4 characters of the code on your card'), pin }), req.body);
   await activateCard(intParam(req, 'id'), b, req.auth!.actor, req.ctx);
   res.json({ ok: true });
 });
@@ -363,6 +368,16 @@ bank.post('/cards/:id/limits', async (req, res) => {
   await setCardLimits(intParam(req, 'id'), b, req.auth!.actor, req.ctx);
   res.json({ ok: true });
 });
+// accepting QR card payments (customers whom staff have allowed to do so)
+bank.get('/merchant', async (req, res) => res.json(await merchantOverview(req.auth!.actor)));
+bank.post('/qr/lookup', qrLimiter, async (req, res) => {
+  const b = parse(z.object({ code: z.string().min(8).max(300) }), req.body);
+  res.json(await lookupCard(b.code, req.auth!.actor));
+});
+bank.post('/qr/pay', qrLimiter, idempotent(async (req) => {
+  const b = parse(z.object({ code: z.string().min(8).max(300), amount: money, reference: z.string().trim().max(60).optional(), receivingAccountId: z.number().int().positive().optional(), pin }), req.body);
+  return { body: await acceptPayment(b, req.auth!.actor, req.ctx) };
+}));
 bank.get('/cards/:id/transactions', async (req, res) => res.json({ transactions: await ownedCardTransactions(pool, req.auth!.actor, intParam(req, 'id')) }));
 if (config.deployment.allowSimulation) {
   bank.post('/cards/:id/simulate-payment', async (req, res) => {

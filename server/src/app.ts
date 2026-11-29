@@ -51,6 +51,8 @@ export function createApp(): Express {
       crossOriginResourcePolicy: { policy: 'same-origin' },
     }),
   );
+  // The camera is for this site only (QR card payments scan with it); nothing else a browser can switch on is needed.
+  app.use((_req, res, next) => { res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()'); next(); });
   app.use(cookieParser());
   app.use(requestContext);
   app.use(express.json({ limit: '1mb' }));

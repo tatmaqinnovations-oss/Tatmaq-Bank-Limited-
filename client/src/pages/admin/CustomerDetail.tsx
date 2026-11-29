@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Ban, CheckCircle2, ShieldAlert, Upload, UserX } from 'lucide-react';
+import { BadgeCheck, Ban, CheckCircle2, QrCode, ShieldAlert, Upload, UserX } from 'lucide-react';
 import { get, post, upload } from '../../lib/api';
 import { docLabel, fmtDate, fmtDateTime, fmtMoney, humanize } from '../../lib/format';
 import { useAuth } from '../../state/auth';
@@ -10,7 +10,7 @@ import { Async, BackLink, FileButton, errMsg, useAction } from '../../components
 import { ReasonModal } from './parts';
 import { AccountView } from './AccountView';
 
-type Dialog = null | 'kyc' | 'approve' | 'reject' | 'restrict' | 'status' | 'document';
+type Dialog = null | 'kyc' | 'approve' | 'reject' | 'restrict' | 'status' | 'document' | 'merchant-on' | 'merchant-off';
 
 export function CustomerDetailPage() {
   const { id } = useParams();
@@ -60,6 +60,15 @@ export function CustomerDetailPage() {
                   ]} /></div>
                   {can('kyc.verify') && !pending && <div className="px-5 pb-4"><Button size="sm" variant="outline" onClick={() => setDialog('kyc')}>Change level or rating</Button></div>}
                 </Card>
+                {live && (
+                  <Card>
+                    <CardHeader title="Card payments" icon={<QrCode className="h-[18px] w-[18px]" />} />
+                    <div className="px-5 pb-4 text-sm text-ink-600">
+                      <p>{p.merchant ? <>This customer <b>can accept</b> Tatmaq QR card payments, and receives them into their own account.</> : 'This customer cannot accept QR card payments.'}</p>
+                      {can('cards.merchants') && <div className="mt-3"><Button size="sm" variant={p.merchant ? 'outline' : 'primary'} onClick={() => setDialog(p.merchant ? 'merchant-off' : 'merchant-on')}>{p.merchant ? 'Stop accepting payments' : 'Allow to accept payments'}</Button></div>}
+                    </div>
+                  </Card>
+                )}
               </div>
 
               <div className="space-y-5 lg:col-span-2">
@@ -115,6 +124,8 @@ export function CustomerDetailPage() {
             {dialog === 'document' && <DocumentModal id={p.id} onClose={() => setDialog(null)} />}
             {dialog === 'approve' && <ApproveModal id={p.id} requested={p.employment?.requestedCurrencies ?? ['USD']} verified={p.kycStatus === 'VERIFIED'} onClose={() => setDialog(null)} />}
             <ReasonModal open={dialog === 'reject'} onClose={() => setDialog(null)} title="Reject this application" label="Reason, shown to the applicant" min={5} confirmLabel="Reject application" danger success="Application rejected" onConfirm={(reason) => post(`/admin/customers/${p.id}/reject`, { reason })} />
+            <ReasonModal open={dialog === 'merchant-on'} onClose={() => setDialog(null)} title="Allow this customer to accept card payments" label="Why is this customer a merchant? (for example: registered tuck shop, Mbare market)" min={5} confirmLabel="Allow" success="This customer can now accept QR card payments" onConfirm={(reason) => post(`/admin/customers/${p.id}/merchant`, { enabled: true, reason })} />
+            <ReasonModal open={dialog === 'merchant-off'} onClose={() => setDialog(null)} title="Stop this customer accepting card payments" label="Reason" min={5} confirmLabel="Stop" danger success="Card payments switched off for this customer" onConfirm={(reason) => post(`/admin/customers/${p.id}/merchant`, { enabled: false, reason })} />
             {(dialog === 'restrict' || dialog === 'status') && <StatusModal id={p.id} mode={dialog} onClose={() => setDialog(null)} />}
           </>
         );

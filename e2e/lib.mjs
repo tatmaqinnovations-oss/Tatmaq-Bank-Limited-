@@ -24,9 +24,10 @@ export function finish(problems = []) {
   if (failures.length) { console.log(`\n${failures.length} check(s) failed`); process.exitCode = 1; } else console.log('\nall checks passed');
 }
 
-export async function launch(viewport = { width: 1280, height: 860 }) {
-  const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport, baseURL: BASE });
+/** `options.args` are extra browser flags and `options.permissions` are granted up front (the QR scanner test gives the page a fake camera). */
+export async function launch(viewport = { width: 1280, height: 860 }, options = {}) {
+  const browser = await chromium.launch({ args: options.args ?? [] });
+  const context = await browser.newContext({ viewport, baseURL: BASE, permissions: options.permissions ?? [] });
   const page = await context.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push(`PAGEERROR ${e.message}`));

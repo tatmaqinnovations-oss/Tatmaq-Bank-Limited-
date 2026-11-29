@@ -69,6 +69,7 @@ export async function gateStatus(db: Db) {
   const admins = staff.filter((s) => s.super_admin);
   const withoutTotp = staff.filter((s) => !s.totp);
   const backup = await one<{ started_at: string }>(db, `SELECT started_at FROM backup_runs WHERE status = 'OK' AND verified_ok AND started_at > now() - interval '48 hours' ORDER BY id DESC LIMIT 1`);
+  const cardpayOn = await getSetting(db, 'cardpay.enabled');
   const daily = await one<{ started_at: string }>(db, `SELECT started_at FROM job_runs WHERE job = 'daily' AND ok AND started_at > now() - interval '36 hours' ORDER BY id DESC LIMIT 1`);
   const exposure = await exposureReport(db);
   const interestProducts = depositTaking
@@ -144,9 +145,11 @@ export async function gateStatus(db: Db) {
       detail: status.payments.name,
     },
     {
-      key: 'cards', group: 'OPERATIONS', required: false, done: status.cards.available,
-      label: 'Card issuer connected',
-      detail: status.cards.available ? status.cards.name : 'Not connected. Cards stay off until an authorised issuer is connected.',
+      key: 'cards', group: 'OPERATIONS', required: false, done: cardpayOn,
+      label: 'QR card payments reviewed and switched on',
+      detail: cardpayOn
+        ? 'Switched on: customers can pay approved merchants with their Tatmaq QR card.'
+        : "Switched off: customers can have Tatmaq QR cards but cannot pay with them. Switch payments on under Cards once counsel has confirmed the product fits Tatmaq's licence.",
     },
     {
       key: 'admins', group: 'PLATFORM', required: true, done: admins.length >= 2 && admins.every((a) => a.totp),

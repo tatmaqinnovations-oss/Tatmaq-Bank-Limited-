@@ -13,7 +13,7 @@ import { Amount, Banner, Button, Empty, Loading, Modal, OtpInput, PinInput, Sele
 const OFF: Record<'moneyMovement' | 'loans' | 'cards', (mode: string) => { title: string; body: string }> = {
   moneyMovement: () => ({ title: 'Opens when Tatmaq goes live', body: 'Deposits, withdrawals and transfers are switched off while Tatmaq finishes its licence and banking arrangements. Please do not send money to Tatmaq yet. We will tell you as soon as real banking starts. Meanwhile you can complete your profile and upload your documents.' }),
   loans: (mode) => (mode === 'SETUP' ? { title: 'Loans open at launch', body: 'Loans become available once Tatmaq is live and authorised to lend. Nothing needs doing now.' } : { title: 'Loans are not offered at the moment', body: 'Tatmaq does not currently lend. Any loan you already have is unaffected and you can still repay it.' }),
-  cards: () => ({ title: 'Cards are coming soon', body: 'Debit cards open once an authorised card issuer is connected. We will tell you when they are ready.' }),
+  cards: () => ({ title: 'Cards are not available right now', body: 'Please try again later, or contact us if this keeps happening.' }),
 };
 
 /** Shows its page only when the feature is on in this installation; otherwise a polite explanation instead of a form that cannot work. */

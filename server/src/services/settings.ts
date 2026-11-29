@@ -14,6 +14,8 @@ export const SETTING_DEFAULTS = {
   // Not a real default: an installation has no mode until it is initialised (see getMode). Present so the key is typed.
   'system.mode': 'SETUP' as SystemMode,
   'registration.open': false,
+  // Tatmaq QR card payments between cardholders and merchants. Off until a Super Administrator confirms they are permitted under Tatmaq's licence.
+  'cardpay.enabled': false,
   'legal.published': null as null | { version: string; terms: { intro: string; sections: Array<{ heading: string; paragraphs: string[] }> }; privacy: { intro: string; sections: Array<{ heading: string; paragraphs: string[] }> }; publishedAt: string; publishedBy: string },
   'system.go_live': null as null | { at: string; approvalReference: string; requestedBy: string; approvedBy: string; attestation: string },
   'system.auto_advance': true,

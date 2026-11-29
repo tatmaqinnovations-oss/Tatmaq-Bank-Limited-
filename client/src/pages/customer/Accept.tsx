@@ -1,0 +1,180 @@
+import { useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CircleCheck, CircleX, Keyboard, QrCode, ScanLine } from 'lucide-react';
+import { ApiError, get, newIdempotencyKey, post } from '../../lib/api';
+import { fmtDateTime, fmtMoney, toMinor } from '../../lib/format';
+import { useAuth } from '../../state/auth';
+import { Badge, Banner, Button, Card, CardHeader, Empty, Field, Input, MoneyInput, PageHeader, PinInput, cx } from '../../components/ui';
+import { Async, errMsg } from '../../components/shared';
+import { QrScanner } from '../../components/QrScanner';
+
+type Currency = 'USD' | 'ZWG';
+type Looked = { code: string; holder: string; currency: Currency; last4: string };
+type Outcome = { approved: true; reference: string; amount: number; currency: Currency; holder: string; at: string } | { approved: false; reason: string };
+
+/**
+ * Taking a QR card payment: the amount, the card (scanned or typed), then the customer's own PIN. The key sent with the payment stays the same
+ * until the server has answered, so a dropped connection followed by a retry can never charge the customer twice.
+ */
+export function AcceptPage() {
+  const { config } = useAuth();
+  const qc = useQueryClient();
+  const overview = useQuery({ queryKey: ['merchant'], queryFn: () => get<any>('/me/merchant') });
+  const currencies: Currency[] = [...new Set<Currency>((overview.data?.accounts ?? []).map((a: any) => a.currency))];
+  const [currency, setCurrency] = useState<Currency | null>(null);
+  const cur: Currency = currency ?? currencies[0] ?? 'USD';
+  const [amount, setAmount] = useState('');
+  const [reference, setReference] = useState('');
+  const [step, setStep] = useState<'amount' | 'card' | 'pin' | 'done'>('amount');
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [scanKey, setScanKey] = useState(0);
+  const [card, setCard] = useState<Looked | null>(null);
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const key = useRef(newIdempotencyKey());
+  const minor = amount ? toMinor(amount) : null;
+
+  const reset = () => {
+    setStep('amount'); setAmount(''); setReference(''); setCard(null); setPin(''); setTyped(''); setTyping(false); setProblem(null); setOutcome(null); setScanKey((k) => k + 1);
+    key.current = newIdempotencyKey();
+  };
+
+  const lookup = async (text: string) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const found = await post<Looked>('/me/qr/lookup', { code: text });
+      setCard(found);
+      setStep('pin');
+    } catch (e) {
+      setProblem(errMsg(e));
+      setScanKey((k) => k + 1); // start the camera again
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const charge = async () => {
+    if (!card || !minor) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const out = await post<Outcome>('/me/qr/pay', { code: card.code, amount: minor, pin, ...(reference.trim() ? { reference: reference.trim() } : {}) }, key.current);
+      key.current = newIdempotencyKey();
+      setOutcome(out);
+      setStep('done');
+      setPin('');
+      await Promise.all([qc.invalidateQueries({ queryKey: ['merchant'] }), qc.invalidateQueries({ queryKey: ['accounts'] })]);
+    } catch (e) {
+      if (e instanceof ApiError) key.current = newIdempotencyKey(); // the server answered: a new attempt is a new payment
+      setProblem(errMsg(e));
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title="Accept card payments" subtitle="Scan the customer's Tatmaq QR card, then they enter their own PIN." />
+      <Async q={overview}>
+        {(o) => !o.merchant ? (
+          <Card><Empty icon={<QrCode className="h-5 w-5" />} title="Your account is not set up to accept card payments">If you run a shop or a stall and want customers to pay with their Tatmaq QR card, ask Tatmaq to switch this on for you.</Empty></Card>
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-5">
+            <div className="space-y-4 lg:col-span-3">
+              {!o.open && <Banner tone="warn" title="Card payments are not open yet">{config && !config.features.moneyMovement ? 'They open when Tatmaq goes live.' : 'QR card payments have not been switched on yet. Tatmaq will tell you when they are.'}</Banner>}
+              <Card className="p-5">
+                {step === 'amount' && (
+                  <div className="space-y-4">
+                    {currencies.length > 1 && (
+                      <div className="flex gap-2">{currencies.map((c) => <button key={c} type="button" onClick={() => setCurrency(c)} className={cx('rounded-lg border px-4 py-2 text-sm font-bold', cur === c ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-500')}>{c === 'USD' ? 'US dollars' : 'ZiG'}</button>)}</div>
+                    )}
+                    <Field label="Amount to charge"><MoneyInput value={amount} onChange={setAmount} currency={cur} autoFocus /></Field>
+                    <Field label="Your note" optional hint="For example a receipt number"><Input value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /></Field>
+                    <Button full size="lg" disabled={!minor || !o.open} icon={<ScanLine className="h-4 w-4" />} onClick={() => setStep('card')}>Next: the customer's card</Button>
+                  </div>
+                )}
+
+                {step === 'card' && (
+                  <div className="space-y-4">
+                    <p className="text-sm text-ink-600">Charging <b>{fmtMoney(minor ?? 0, cur)}</b>. {typing ? 'Type the code printed on the card.' : 'Point the camera at the QR on the card.'}</p>
+                    {typing ? (
+                      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void lookup(typed); }}>
+                        <Field label="Card code"><Input autoCapitalize="characters" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX" className="text-center font-mono text-xl font-bold tracking-[0.12em]" /></Field>
+                        <Button type="submit" full loading={busy} disabled={typed.replace(/[\s-]/g, '').length < 12}>Check this card</Button>
+                      </form>
+                    ) : (
+                      <QrScanner key={scanKey} onCode={(text) => void lookup(text)} />
+                    )}
+                    {problem && <Banner tone="error">{problem}</Banner>}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => { setStep('amount'); setProblem(null); }}>Change the amount</Button>
+                      <Button variant="ghost" size="sm" icon={typing ? <ScanLine className="h-4 w-4" /> : <Keyboard className="h-4 w-4" />} onClick={() => { setTyping((t) => !t); setProblem(null); setScanKey((k) => k + 1); }}>{typing ? 'Scan instead' : 'Type the code instead'}</Button>
+                    </div>
+                  </div>
+                )}
+
+                {step === 'pin' && card && (
+                  <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (pin.length >= 4) void charge(); }}>
+                    <div className="rounded-xl bg-ink-50 p-4 text-center">
+                      <p className="text-xs font-semibold text-ink-400">Card holder</p>
+                      <p className="font-display text-xl font-bold">{card.holder}</p>
+                      <p className="mt-2 font-display text-4xl font-bold tabular-nums">{fmtMoney(minor ?? 0, cur)}</p>
+                      {reference.trim() && <p className="mt-1 text-xs text-ink-500">{reference.trim()}</p>}
+                    </div>
+                    {card.currency !== cur && <Banner tone="warn" title={`This card pays in ${card.currency}`}>Go back, choose {card.currency === 'USD' ? 'US dollars' : 'ZiG'} and enter the amount again.</Banner>}
+                    <PinInput value={pin} onChange={setPin} label="Customer: enter your Tatmaq PIN" autoFocus />
+                    {problem && <Banner tone="error">{problem}</Banner>}
+                    <Button type="submit" full size="lg" loading={busy} disabled={pin.length < 4 || card.currency !== cur}>Take payment</Button>
+                    <Button type="button" full variant="ghost" onClick={() => { setStep('card'); setCard(null); setPin(''); setProblem(null); setScanKey((k) => k + 1); }}>Use a different card</Button>
+                  </form>
+                )}
+
+                {step === 'done' && outcome && (
+                  <div className="space-y-4 text-center">
+                    {outcome.approved ? (
+                      <>
+                        <CircleCheck className="mx-auto h-14 w-14 text-emerald-600" />
+                        <p className="font-display text-3xl font-bold tabular-nums">{fmtMoney(outcome.amount, outcome.currency)}</p>
+                        <p className="text-sm text-ink-600">Paid by <b>{outcome.holder}</b></p>
+                        <p className="text-xs text-ink-500">Reference <b>{outcome.reference}</b></p>
+                      </>
+                    ) : (
+                      <>
+                        <CircleX className="mx-auto h-14 w-14 text-red-600" />
+                        <p className="font-display text-2xl font-bold">Declined</p>
+                        <p className="text-sm text-ink-600">{outcome.reason}</p>
+                        <p className="text-xs text-ink-400">Nothing was taken from the customer.</p>
+                      </>
+                    )}
+                    <Button full size="lg" onClick={reset}>New payment</Button>
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            <Card className="lg:col-span-2">
+              <CardHeader title="Today" subtitle="Card payments you have taken" />
+              <div className="px-5 pb-4">
+                {o.today.length === 0 ? <p className="text-sm text-ink-400">Nothing yet today.</p> : o.today.map((t: any) => <p key={t.currency} className="text-sm"><b className="font-display text-2xl tabular-nums">{fmtMoney(t.total, t.currency)}</b> <span className="text-ink-500">from {t.count} payment{t.count === 1 ? '' : 's'}</span></p>)}
+              </div>
+              <ul className="divide-y divide-ink-100 border-t border-ink-100">
+                {o.recent.length === 0 && <li className="px-5 py-4 text-sm text-ink-400">No payments yet.</li>}
+                {o.recent.map((r: any) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{r.holder}</p><p className="text-xs text-ink-400">{fmtDateTime(r.at)}{r.reason ? ` · ${r.reason}` : ''}</p></div>
+                    <div className="text-right"><p className={cx('text-sm font-bold tabular-nums', r.status === 'DECLINED' && 'text-ink-400 line-through')}>{fmtMoney(r.amount, r.currency)}</p>{r.status === 'DECLINED' && <Badge tone="red">Declined</Badge>}</div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        )}
+      </Async>
+    </>
+  );
+}

@@ -4,6 +4,7 @@ import { config } from '../config';
 import { Db, afterCommit, one, pool, query } from '../db/pool';
 import { Currency } from '../lib/money';
 import { AppError } from '../lib/errors';
+import { newCardCode } from '../lib/cardcode';
 import { getBusinessDate, isSimulation } from '../services/settings';
 
 /**
@@ -12,7 +13,7 @@ import { getBusinessDate, isSimulation } from '../services/settings';
  *
  *   SIMULATION   simulated outbox, payment channel and card issuer (demo only)
  *   otherwise    messages go to the configured email and SMS providers; payments are settled by staff against the safeguarding bank
- *                account (manual settlement) until a partner integration is added; cards stay off until an authorised issuer is connected
+ *                account (manual settlement) until a partner integration is added; cards are Tatmaq's own QR cards, which need no outside issuer
  *
  * A licensed partner integration (blueprint phases 4 and 5) means adding a class below and selecting it here, without changing any
  * banking logic.
@@ -54,8 +55,11 @@ export interface CardIssuerAdapter {
   /** Cards can be requested only where an issuer (real or simulated) stands behind them. */
   available(db: Db): Promise<boolean>;
   isLive(db: Db): Promise<boolean>;
-  /** The issuer creates the card and holds the PAN, CVV and PIN. Tatmaq stores only an opaque token and the last four digits. */
-  issue(db: Db, req: { holderName: string; type: 'PHYSICAL' | 'VIRTUAL'; currency: Currency }): Promise<{ token: string; last4: string; expiryMonth: number; expiryYear: number }>;
+  /**
+   * The issuer creates the card and holds any card number, CVV and PIN. Tatmaq stores only an opaque token and the last four digits.
+   * Tatmaq's own QR cards have no card number: they also return the public code that is printed on the card and held in its QR.
+   */
+  issue(db: Db, req: { holderName: string; type: 'PHYSICAL' | 'VIRTUAL'; currency: Currency }): Promise<{ token: string; last4: string; expiryMonth: number; expiryYear: number; publicCode?: string }>;
   setStatus(db: Db, token: string, status: 'ACTIVE' | 'FROZEN' | 'LOST' | 'CLOSED'): Promise<void>;
 }
 
@@ -212,37 +216,39 @@ class Payments implements PaymentChannelAdapter {
 
 // ----------------------------------------------------------------------------- cards
 
-class Cards implements CardIssuerAdapter {
-  readonly name = 'Card issuer';
+/**
+ * Tatmaq's own closed-loop QR cards. Tatmaq is the issuer, so no outside connection is needed, and there is nothing to leak: a card has a
+ * public code and no card number, security code, chip or magnetic stripe, and it is not a Visa or Mastercard. The cardholder's PIN authorises
+ * every payment. An outside issuer (a card network programme) would be a second class implementing CardIssuerAdapter.
+ */
+class TatmaqQrCards implements CardIssuerAdapter {
+  readonly name = 'Tatmaq QR cards';
 
-  async available(db: Db) {
-    return isSimulation(db);
+  async available() {
+    return true;
   }
 
-  async isLive() {
-    return false;
+  /** Real once the installation handles real money; in simulation the cards and the payments are pretend. */
+  async isLive(db: Db) {
+    return !(await isSimulation(db));
   }
 
   async issue(db: Db, _req: Parameters<CardIssuerAdapter['issue']>[1]) {
-    if (!(await this.available(db))) throw new AppError(501, 'CARDS_UNAVAILABLE', 'Cards are not available yet. They open once an authorised card issuer is connected.');
+    let code = newCardCode();
+    while (await one(db, 'SELECT 1 FROM cards WHERE public_code = $1', [code])) code = newCardCode();
     const now = new Date();
-    return {
-      token: `simtok_${crypto.randomUUID()}`,
-      last4: String(crypto.randomInt(0, 10_000)).padStart(4, '0'),
-      expiryMonth: now.getUTCMonth() + 1,
-      expiryYear: now.getUTCFullYear() + 4,
-    };
+    return { token: `tqc_${code}`, publicCode: code, last4: code.slice(-4), expiryMonth: now.getUTCMonth() + 1, expiryYear: now.getUTCFullYear() + 4 };
   }
 
   async setStatus(): Promise<void> {
-    /* the simulated issuer has nothing to do; status lives in Tatmaq's own table */
+    /* a card's status lives in Tatmaq's own table: there is no outside issuer to tell */
   }
 }
 
 export const adapters: { messaging: MessagingAdapter; payments: PaymentChannelAdapter; cards: CardIssuerAdapter } = {
   messaging: new Messaging(),
   payments: new Payments(),
-  cards: new Cards(),
+  cards: new TatmaqQrCards(),
 };
 
 /** What the sign-in page, the health page and the go-live gate say about the integrations. */
@@ -255,7 +261,7 @@ export async function adapterStatus(db: Db) {
   return {
     messaging: { name: sim ? 'Simulated message outbox' : [channels.EMAIL ? 'Email' : null, channels.SMS ? 'SMS' : null].filter(Boolean).join(' and ') || 'No email or SMS provider configured', live, channels },
     payments: { name: settlement === 'SIMULATED' ? 'Simulated payment channel' : 'Manual settlement: staff pay out from the safeguarding account and confirm each payment', live: settlement === 'PARTNER', settlement },
-    cards: { name: sim ? 'Simulated card issuer' : 'No card issuer connected', live: false, available: cards },
+    cards: { name: sim ? 'Simulated QR cards' : "Tatmaq QR cards (Tatmaq's own cards, not Visa or Mastercard)", live: !sim, available: cards },
   };
 }
 

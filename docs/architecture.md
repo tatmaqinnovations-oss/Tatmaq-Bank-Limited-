@@ -13,7 +13,7 @@ services/  ── ledger, deposits, withdrawals, transfers, savings, interest, l
    |          approvals, compliance, reports, reconciliation, documents, cards, eod,
    |          gate and go-live, authenticator (TOTP), statement import ...
    |            |
-   |            +── adapters/  messaging (SMTP, Twilio), payment settlement (manual), card issuer
+   |            +── adapters/  messaging (SMTP, Twilio), payment settlement (manual), cards (Tatmaq QR cards)
    |                           (simulated versions only in a demo)
    v
 PostgreSQL ── the ledger, the mode, its triggers and constraints are the last line of defence
@@ -106,7 +106,7 @@ Each customer account is a **liability ledger account** `CA-<accountNumber>`. A 
 * **Maker-checker** (`approval_requests`): fees, levies, limits, products, fund contributions and expenses, manual adjustments, journal reversals, customer reinstatement or closure, and loan write-offs are *requests* that a **different** person approves, with their own PIN. A database `CHECK` (`decided_by <> requested_by`) backs this up. Further separation: a loan's reviewer cannot approve it, its approver cannot pay it out, a verifier cannot be the second approver of the same deposit, nobody can approve their own customer record.
 * **Audit trail** (`audit_logs`): append-only by trigger, and **hash-chained**: each row's hash covers the previous row's hash, so editing or removing history breaks the chain. `GET /admin/audit/verify` (and the *Verify integrity* button) recomputes it.
 * **Documents** are encrypted with AES-256-GCM at rest (in the database), content-sniffed by magic bytes (type claims are not trusted), size-limited, given a retention date, and every access is logged.
-* **Cards**: the system stores only the last four digits, expiry month/year and status. It never stores a full card number, CVV or PIN, and shows no payment-network branding.
+* **Cards**: a Tatmaq QR card has a public code instead of a card number. The code identifies the card and is useless without the customer's own PIN; staff see only its last four characters. No card number, CVV or card PIN exists or is stored, and no payment-network branding is shown.
 * **HTTP hardening**: Helmet with a strict Content-Security-Policy, rate limits on sign-in, registration, reset and recipient look-up, request validation with Zod on every route, no stack traces to clients, request ids in error responses.
 
 ## Interest calculation methods
@@ -144,7 +144,22 @@ With no payment partner the settlement is **manual**: customers pay into the saf
 * **Transfer**: recipient looked up by account number and shown by name → preview → PIN (+ code) → one atomic ledger entry. Charges per the tariff (internal transfers are free).
 * **Savings and interest**: daily accrual per account into a sub-ledger (`ACCRUED`), month-end draft **interest run**, approved by a second person (`APPROVED`), paid with PIN (`PAID`). The three states are kept distinct on the customer's screen. Fixed deposits lock until maturity, pay out at maturity, and forfeit interest on early closure.
 * **Loans**: application with a live quote and eligibility checks → credit review → decision (a different person) → agreement PDF → customer e-signs with typed name + PIN (the document hash is recorded) → payout from own funds → reducing-balance schedule → daily accrual, arrears buckets and provisioning → repayment, early settlement (interest only to the settlement day) or approved write-off.
-* **Cards**: request (virtual instantly, physical after approval) → activate with last four + PIN → freeze/unfreeze, limits, report lost. In simulation an authorisation endpoint stands in for the issuer.
+* **Cards**: request (virtual instantly, physical after approval) → physical cards are printed by staff → activate with the last four characters of the code + PIN → show the QR to pay at an approved merchant, who scans it while the customer enters their PIN → freeze/unfreeze, limits, report lost. See *Tatmaq QR cards* below. In simulation a separate endpoint can also pretend a shop is taking a payment.
+
+## Tatmaq QR cards
+
+Tatmaq's cards are its own, not a Visa or Mastercard. A card has no card number, chip or magnetic stripe. It has a **public code** (12 characters from an alphabet without I, L, O or U: 60 random bits), printed on it and held in a QR that opens `<site address>/c/<code>`. The code only identifies the card. **The customer's own transaction PIN** authorises each payment, so a photographed or copied card is useless on its own, and the PIN lock after repeated wrong attempts protects it.
+
+* **Who can take a payment**: a customer a Super Administrator has approved as a merchant (`cards.merchants`, one by one, with a reason; approval and removal are audited and the customer is told). The merchant opens **Accept payments**, enters the amount, scans the card with the phone camera (decoded in the browser, never recorded) or types the code, and the customer enters their PIN on that device. The merchant sees the holder as a first name and an initial.
+* **What a payment is**: a transfer from the cardholder's account to the merchant's (`transfers.channel = 'QR_CARD'`, plus a `card_transactions` row for the card's history). It posts one balanced ledger entry under the same account locks, tier limits and balance caps as any transfer, and is screened for compliance like one.
+* **Limits**: each payment stays below the amount at which a transfer needs a one-time code, because the merchant's device cannot collect one, and every card has a daily total that its owner can lower. Larger payments are made in the app.
+* **Declines are answers, not errors**: a card that cannot pay, a limit, insufficient funds or a merchant at its balance cap returns `approved: false` with a plain reason. Nothing moves, and the attempt is recorded for both sides. A wrong PIN is an error and counts toward the PIN lock. A card cannot pay its own account holder.
+* **Safe to retry**: the payment endpoint is idempotent per merchant, and the Accept page keeps one key until the server has answered, so a dropped connection cannot charge a customer twice.
+* **What staff see**: the last four characters of a code, never the whole code. Printing a physical card (`cards.manage`) renders a front and back PDF in the standard card size with a vector QR, and records who printed it and how often. The back says plainly that the card is not a Visa or Mastercard.
+* **What a stranger sees**: scanning a card with any camera opens a page that says it is a Tatmaq Bank card and where to return it. It is identical for every code, real or made up.
+* **Off until switched on**: cards can be issued, printed and activated as soon as the installation is online, but paying with them is off until a Super Administrator switches it on, confirming that QR card payments are permitted under Tatmaq's licence and have been reviewed by counsel; the confirmation is kept in the audit trail. Customer money still cannot move before go-live (`MONEY_LOCKED`). In the demo they are always on.
+
+Code: `lib/cardcode.ts`, `services/cards.ts`, `services/qrpay.ts`, migration `010_qr_cards.sql`. Tests: `server/tests/qrcards.test.ts` and `e2e/qrcard.mjs`, which decodes the QR from the screen and from the printed PDF and feeds the scanner a simulated camera.
 
 ## End-of-day engine and the simulation clock
 
@@ -152,7 +167,7 @@ With no payment partner the settlement is **manual**: customers pay into the saf
 
 ## Adapters
 
-`adapters/index.ts` defines three seams: payment channel, messaging (SMS/email) and card issuer, and each answers according to the mode. In SIMULATION they write to the database (`outbox_messages`, `channel_statement_lines`) so everything is observable. Online, messaging goes to SMTP and Twilio, settlement is manual, and cards are off until an issuer is connected. A partner integration is a new class selected there, and `services/gate.ts` reports the checklist for going live.
+`adapters/index.ts` defines three seams: payment channel, messaging (SMS/email) and card issuer, and each answers according to the mode. In SIMULATION they write to the database (`outbox_messages`, `channel_statement_lines`) so everything is observable. Online, messaging goes to SMTP and Twilio, settlement is manual, and Tatmaq's own QR cards need no outside partner (`TatmaqQrCards`; a Visa or Mastercard issuer would be a new class selected there). A partner integration is a new class selected there, and `services/gate.ts` reports the checklist for going live.
 
 ## Frontend
 
@@ -170,7 +185,7 @@ The interface has two looks, switched by a small control in every layout and rem
 ## Known limits
 
 * The production build runs on Vercel itself (verified on the live site: the build, the single-file server, routing of every `/api/...` path, JSON bodies, the setup page's status checks). It has not yet been exercised against a real Supabase database: the first connection may need small adjustments, and DEPLOY.md's troubleshooting table covers the likely ones.
-* No real payment partner, card issuer or SMS provider has been integrated or tested. Email goes through SMTP (tested against a stand-in mail server) and SMS through Twilio's API (not exercised against Twilio).
+* No real payment partner, Visa or Mastercard issuer or SMS provider has been integrated or tested. QR card payments run entirely inside the system and are tested at every layer (the rules, HTTP, the browser with a simulated camera, and the single-file bundle), but they have not been tried with real customers, in daylight on the phones merchants will use, or on a real card printer. Do that before opening them. Email goes through SMTP (tested against a stand-in mail server) and SMS through Twilio's API (not exercised against Twilio).
 * The application's database traffic was also run through a transaction-mode PgBouncer (the same pooling mode as Supabase's) and the suite passed, except the backup restore drill, which needs a direct connection by design.
 * There is no automated front-end unit test suite; the browser scripts are smoke tests, not a full regression suite.
 * Rate and limit values are policy inputs from planning, not approved policy. The Reserve Bank rules built into `services/fees.ts` (`RBZ_RULES`) were researched during this project; confirm them against current directives before relying on them.

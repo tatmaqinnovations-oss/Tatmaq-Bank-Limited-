@@ -12,21 +12,31 @@ import { assertOwnsAccount, assertUsable } from './accounts';
 import { authoriseTransaction } from './authorise';
 import { ensureSettlementFunds } from './safeguarding';
 import { notify, notifyStaffWith } from './notifications';
-import { getBusinessDate, isSimulation } from './settings';
+import { getBusinessDate, getMode, isSimulation } from './settings';
 import { screenTransaction } from './compliance';
 import { generateCardApplication } from './forms';
+import { cardAddress } from '../lib/cardcode';
+import { renderQrCard } from './pdf';
 
 /**
- * Card management only. The issuer creates the card and holds the card number, CVV and PIN. This system stores an
- * opaque issuer token, the last four digits and the status, and drives freeze, limits and replacement through the issuer
- * adapter. It never stores or displays a full card number, CVV or PIN, and cards are never branded as Visa or Mastercard.
+ * Card management. Tatmaq's QR cards have a public code instead of a card number; whatever issuer creates a card holds any card number,
+ * CVV and PIN. This system stores an opaque issuer token, the code's last four characters and the status, and drives freeze, limits and
+ * replacement through the issuer adapter. It never stores or displays a card number, CVV or PIN, and cards are never branded as Visa or
+ * Mastercard. The customer's own Tatmaq PIN authorises payments (see qrpay.ts).
  */
 const view = (c: any) => ({
   id: c.id, reference: c.reference, cardType: c.card_type as 'PHYSICAL' | 'VIRTUAL', status: c.status as string, networkLabel: c.network_label, last4: c.last4,
   expiryMonth: c.expiry_month, expiryYear: c.expiry_year, holderName: c.holder_name, limits: c.limits, accountId: c.account_id, accountNumber: c.account_number,
   currency: c.currency as Currency, feeAmount: c.fee_amount, requestedAt: c.requested_at, issuedAt: c.issued_at, activatedAt: c.activated_at, simulated: c.is_simulated,
   customerName: c.full_name ?? null, rejectionReason: c.rejection_reason,
+  publicCode: (c.public_code as string | null) ?? null, printedAt: c.printed_at ?? null, printCount: (c.print_count as number) ?? 0,
 });
+
+/** Staff see the last four characters of a card's code, never the whole code: the code plus a PIN is what pays. */
+export const staffView = <T extends { publicCode?: string | null }>(c: T): Omit<T, 'publicCode'> => {
+  const { publicCode: _omit, ...rest } = c;
+  return rest;
+};
 
 const SELECT = `SELECT c.*, a.account_number, a.currency, cu.full_name FROM cards c JOIN accounts a ON a.id = c.account_id JOIN customers cu ON cu.id = c.customer_id`;
 
@@ -46,7 +56,7 @@ async function ownCard(db: Db, actor: Actor, id: number) {
 
 export async function requestCard(input: { accountId: number; type: 'PHYSICAL' | 'VIRTUAL' }, actor: Actor, ctx: RequestCtx, replacesCardId?: number) {
   if (!actor.customerId) throw forbidden('Only customers can request cards');
-  if (!(await adapters.cards.available(pool))) throw new AppError(501, 'CARDS_UNAVAILABLE', 'Cards are not available yet. They open once an authorised card issuer is connected.');
+  if (!(await adapters.cards.available(pool))) throw new AppError(501, 'CARDS_UNAVAILABLE', 'Cards are not available.');
   await assertOwnsAccount(pool, actor.customerId, input.accountId);
   return withTx(async (tx) => {
     const customer = await one<any>(tx, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
@@ -83,7 +93,10 @@ async function issueCardInTx(tx: Tx, cardId: number, actor: Actor, activate: boo
   const card = await one<any>(tx, `${SELECT} WHERE c.id = $1 FOR UPDATE OF c`, [cardId]);
   if (!card || !['REQUESTED'].includes(card.status)) throw conflict('This card request cannot be issued', 'BAD_STATE');
   const issued = await adapters.cards.issue(tx, { holderName: card.holder_name, type: card.card_type, currency: card.currency });
-  if (card.fee_amount > 0) {
+  // Before launch the ledger is locked, so a card is issued without its fee: pre-launch cards can be made and printed ahead of opening day.
+  const prelaunch = (await getMode(tx)) === 'SETUP';
+  if (prelaunch && card.fee_amount > 0) await query(tx, 'UPDATE cards SET fee_amount = 0 WHERE id = $1', [cardId]);
+  if (card.fee_amount > 0 && !prelaunch) {
     const acc = (await lockAccounts(tx, [card.account_id])).get(card.account_id)!;
     if (acc.available < card.fee_amount) throw conflict(`The account needs ${card.fee_amount / 100} ${acc.currency} available to pay the card fee`, 'INSUFFICIENT_FUNDS');
     const lines: PostingLine[] = [debit(acc.ledgerAccountId, card.fee_amount, 'Card fee'), credit(await sys(tx, '4220', acc.currency), card.fee_amount, 'Card fee')];
@@ -91,8 +104,9 @@ async function issueCardInTx(tx: Tx, cardId: number, actor: Actor, activate: boo
   }
   await query(
     tx,
-    `UPDATE cards SET status = $2, issuer_token = $3, last4 = $4, expiry_month = $5, expiry_year = $6, issued_at = now(), activated_at = CASE WHEN $7 THEN now() ELSE NULL END, decided_by = $8 WHERE id = $1`,
-    [cardId, activate ? 'ACTIVE' : 'ISSUED', issued.token, issued.last4, issued.expiryMonth, issued.expiryYear, activate, actor.userId],
+    `UPDATE cards SET status = $2, issuer_token = $3, last4 = $4, expiry_month = $5, expiry_year = $6, issued_at = now(), activated_at = CASE WHEN $7 THEN now() ELSE NULL END, decided_by = $8,
+            public_code = $9, network_label = CASE WHEN $9::text IS NULL THEN network_label ELSE 'TATMAQ_QR' END WHERE id = $1`,
+    [cardId, activate ? 'ACTIVE' : 'ISSUED', issued.token, issued.last4, issued.expiryMonth, issued.expiryYear, activate, actor.userId, issued.publicCode ?? null],
   );
   const customer = await one<any>(tx, 'SELECT user_id FROM customers WHERE id = $1', [card.customer_id]);
   await notify(tx, {
@@ -112,6 +126,23 @@ export async function approveCard(cardId: number, actor: Actor, ctx: RequestCtx)
   });
 }
 
+/**
+ * The print-ready PDF of a physical card (front and back, standard card size). Printing is recorded: who, when and how many times, so a
+ * second print of the same card is visible. The code printed is the card's own, so a reprint of a damaged card is the same card.
+ */
+export async function printCard(cardId: number, origin: string, actor: Actor, ctx: RequestCtx) {
+  return withTx(async (tx) => {
+    const c = await one<any>(tx, `${SELECT} WHERE c.id = $1 FOR UPDATE OF c`, [cardId]);
+    if (!c) throw notFound('Card not found');
+    if (c.card_type !== 'PHYSICAL') throw conflict('Only physical cards are printed', 'NOT_PHYSICAL');
+    if (!c.public_code || !['ISSUED', 'ACTIVE', 'FROZEN'].includes(c.status)) throw conflict('This card cannot be printed in its current state', 'BAD_STATE');
+    const buffer = await renderQrCard({ holderName: c.holder_name, code: c.public_code, expiryMonth: c.expiry_month, expiryYear: c.expiry_year, reference: c.reference, address: cardAddress(origin, c.public_code), simulated: c.is_simulated });
+    await query(tx, 'UPDATE cards SET printed_at = now(), printed_by = $2, print_count = print_count + 1 WHERE id = $1', [cardId, actor.userId]);
+    await audit(tx, { actor, ctx, action: 'CARD_PRINTED', entityType: 'card', entityId: cardId, summary: `Card ${c.reference} printed (copy ${c.print_count + 1})` });
+    return { filename: `tatmaq-card-${c.reference}.pdf`, buffer, mime: 'application/pdf' };
+  });
+}
+
 export async function rejectCard(cardId: number, reason: string, actor: Actor, ctx: RequestCtx) {
   return withTx(async (tx) => {
     const card = await one<any>(tx, 'SELECT * FROM cards WHERE id = $1 FOR UPDATE', [cardId]);
@@ -128,7 +159,7 @@ export async function activateCard(cardId: number, input: { last4: string; pin: 
   return withTx(async (tx) => {
     const c = await ownCard(tx, actor, cardId);
     if (c.status !== 'ISSUED') throw conflict('This card is not waiting for activation', 'BAD_STATE');
-    if (c.last4 !== input.last4) throw unprocessable('Those are not the last four digits on your card', 'BAD_CARD_DETAILS');
+    if (String(c.last4).toUpperCase() !== input.last4.trim().toUpperCase()) throw unprocessable('Those are not the last four characters of the code on your card', 'BAD_CARD_DETAILS');
     await query(tx, `UPDATE cards SET status = 'ACTIVE', activated_at = now() WHERE id = $1`, [cardId]);
     await adapters.cards.setStatus(tx, c.issuer_token, 'ACTIVE');
     await audit(tx, { actor, ctx, action: 'CARD_ACTIVATED', entityType: 'card', entityId: cardId, summary: `Card ${c.reference} activated` });

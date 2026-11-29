@@ -18,7 +18,7 @@ const isPdf = (page, url) => page.evaluate(async (u) => { const r = await fetch(
   const actions = await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link').allInnerTexts();
   check('home offers all eight prominent actions', JSON.stringify(actions.map((a) => a.trim())) === JSON.stringify(['Deposit', 'Withdraw', 'Transfer', 'Apply for loan', 'My cards', 'Statements', 'Savings', 'Profile']), actions.join(' | '));
   for (const label of ['Total savings', 'Money received', 'Money sent', 'Interest earned', 'Recent transactions', 'Debit cards', 'Available balance']) check(`home shows "${label}"`, (await page.getByText(label, { exact: false }).count()) > 0);
-  check('home shows card information', (await page.getByText(/ending \d{4}/).count()) > 0);
+  check('home shows card information', (await page.getByText(/code ending [0-9A-Z]{4}/).count()) > 0);
   await shot(page, 'blueprint-customer-home');
 
   await page.goto('/app/accounts/1');

@@ -30,7 +30,7 @@ export interface PublicConfig {
   registrationOpen: boolean;
   /** Without an SMS provider one-time codes arrive by email, so registration must collect an address. */
   emailRequired: boolean;
-  features: { moneyMovement: boolean; cards: boolean; loans: boolean };
+  features: { moneyMovement: boolean; cards: boolean; /** QR card payments are switched on and customer money is open. */ qrPayments: boolean; loans: boolean };
   adapters: { payments: { settlement: 'SIMULATED' | 'MANUAL' | 'PARTNER'; name: string }; messaging: { name: string } };
   demo: { password: string; pin: string; customers: Array<{ label: string; identifier: string }>; staff: Array<{ label: string; identifier: string }> } | null;
 }

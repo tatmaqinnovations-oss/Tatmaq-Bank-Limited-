@@ -11,7 +11,7 @@ A new installation starts in **SETUP mode**: online, real records, customer mone
 3. A **different** Super Administrator approves it in **Approvals**, with their own PIN and a fresh authenticator code. The system re-checks every item at that moment.
 4. The database accepts the mode change only when an approved go-live request decided by a second person exists. Once PRODUCTION, it cannot be changed back (a trigger on `system_settings`).
 
-The same checklist governs more than going live: opening public registration needs counsel's approved terms; lending and deposit interest follow the licence type recorded; cards stay off until an issuer is connected.
+The same checklist governs more than going live: opening public registration needs counsel's approved terms; lending and deposit interest follow the licence type recorded; paying with Tatmaq QR cards stays off until a Super Administrator switches it on and approves each merchant (see section 4).
 
 ## 1. Authorisation and evidence (recorded under Go live)
 
@@ -90,7 +90,13 @@ The seams are in `server/src/adapters/index.ts`.
 * **Settlement without a partner (built).** Customers pay into the safeguarding account (shown to them with their reference) or in cash; staff verify deposits; staff make bank and mobile payouts and record the bank's reference; finance imports the bank's CSV statement and the system matches lines by the Tatmaq reference quoted in the payment. Anything unmatched is an exception for a person to resolve.
 * **Email (built, SMTP) and SMS (built, Twilio).** Failures are recorded and retried by the nightly job, except one-time codes, which are never retried because they expire.
 * **A payment partner (future).** Implement the payment channel interface (payout, inbound statement) for your bank's or mobile-money operator's API, verify webhook signatures, keep callbacks idempotent. Reconciliation already works on real statement lines.
-* **A card issuer (future).** The lifecycle, limits, replacement and authorisation handling exist; implement the issuer interface and keep storing nothing but the last four digits. Cards are off (and say so) until then.
+* **Tatmaq QR cards (built, no partner needed).** Customers can have cards from the first day, and staff can approve and print them before launch. Paying with them is a separate decision, because it is a payment product. Before **Admin > Cards > Switch on**:
+  * [ ] Counsel (and the regulator, where required) confirm that closed-loop QR payments between your own customers and approved merchants fit your licence. The switch asks a Super Administrator to confirm this, and keeps the confirmation and their name in the audit trail.
+  * [ ] Decide the merchants. Each is approved one by one on their customer page, by a Super Administrator, and must be an active customer with an active account.
+  * [ ] Agree the limits: a payment stays below the amount that would need a one-time code, and every card has a daily cap that its owner can lower.
+  * [ ] Decide who may print cards (`cards.manage`), where blank card stock is kept, and how a lost or found card is handled. Every print is recorded against the card.
+  * [ ] Try it end to end with a staff-owned card and a staff-owned merchant account, on the phones merchants will use and in the light of a real shop, before opening to customers.
+* **A Visa or Mastercard issuer (future).** A different product from the QR card: implement the issuer interface, and keep storing nothing but the last four characters. Nothing is connected.
 
 ## 5. Operations
 
@@ -103,4 +109,4 @@ The seams are in `server/src/adapters/index.ts`.
 
 ## 6. Day-one verification
 
-On the live system, before the first customer deposit: sign in as each administrator and confirm the authenticator works; record capital through **Common fund** (it needs two staff members); run the trial balance (it must balance and show zero customer balances); verify the audit chain; make one real small deposit through the safeguarding account end to end, verify it, withdraw a small amount, record the payout, import the bank statement and see both lines matched; confirm **System health** shows the nightly job and a recent backup; and confirm no page mentions simulation.
+On the live system, before the first customer deposit: sign in as each administrator and confirm the authenticator works; record capital through **Common fund** (it needs two staff members); run the trial balance (it must balance and show zero customer balances); verify the audit chain; make one real small deposit through the safeguarding account end to end, take one small QR card payment between two staff accounts if you are opening them, verify it, withdraw a small amount, record the payout, import the bank statement and see both lines matched; confirm **System health** shows the nightly job and a recent backup; and confirm no page mentions simulation.

@@ -86,7 +86,10 @@ describe('SETUP mode: online with real records, customer money locked', () => {
     await expect(createTransfer({ fromAccountId: customer.account.id, toAccountNumber: customer.account.account_number, amount: 100, pin: PIN }, customer.actor, NO_CTX)).rejects.toMatchObject(locked);
     await expect(previewApplication({ productId: 1, accountId: customer.account.id, amount: 15_000, termMonths: 4, repaymentDay: 28, purpose: 'x', netMonthlyIncome: 40_000, existingObligations: 0 } as any, customer.actor)).rejects.toMatchObject(locked);
     await expect(submitApplication({ productId: 1, accountId: customer.account.id, amount: 15_000, termMonths: 4, repaymentDay: 28, purpose: 'x', netMonthlyIncome: 40_000, existingObligations: 0 } as any, customer.actor, NO_CTX)).rejects.toMatchObject(locked);
-    await expect(requestCard({ accountId: customer.account.id, type: 'VIRTUAL' }, customer.actor, NO_CTX)).rejects.toMatchObject({ code: 'CARDS_UNAVAILABLE' });
+    // A card can be made ahead of opening day (it needs no money, and its fee is waived while the ledger is locked) but it can pay nothing.
+    const prelaunchCard = await requestCard({ accountId: customer.account.id, type: 'VIRTUAL' }, customer.actor, NO_CTX);
+    expect(prelaunchCard.status).toBe('ACTIVE');
+    expect(await one(pool, 'SELECT fee_amount FROM cards WHERE id = $1', [prelaunchCard.id])).toMatchObject({ fee_amount: 0 });
     expect(await one(pool, 'SELECT count(*) AS n FROM journal_entries WHERE entry_type = $1', ['DEPOSIT'])).toMatchObject({ n: 0 });
   });
 

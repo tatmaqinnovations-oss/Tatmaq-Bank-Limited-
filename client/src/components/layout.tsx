@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity, ArrowDownToLine, ArrowUpFromLine, Banknote, Bell, BookOpen, Building2, ChartColumn, ClipboardCheck, CreditCard, FileText, FlaskConical, HandCoins, HeartPulse, History, House, IdCard, LayoutDashboard,
-  Lock, LogOut, Menu, MessageSquare, PiggyBank, Receipt, Rocket, Scale, ScrollText, Send, Settings, ShieldCheck, Siren, Smartphone, UserCog, Users, Vault, X,
+  Lock, LogOut, Menu, MessageSquare, PiggyBank, Receipt, Rocket, Scale, ScanLine, ScrollText, Send, Settings, ShieldCheck, Siren, Smartphone, UserCog, Users, Vault, X,
 } from 'lucide-react';
 import { get } from '../lib/api';
 import { fmtDate, timeAgo } from '../lib/format';
@@ -108,6 +108,8 @@ const CUSTOMER_NAV = [
   { to: '/app/profile', label: 'Profile', icon: IdCard },
   { to: '/app/security', label: 'Security', icon: ShieldCheck },
 ];
+/** Merchants (customers a Super Administrator has allowed to take QR card payments) also get the page to take them, right after Cards. */
+const customerNav = (merchant: boolean) => (merchant ? [...CUSTOMER_NAV.slice(0, 7), { to: '/app/accept', label: 'Accept payments', icon: ScanLine }, ...CUSTOMER_NAV.slice(7)] : CUSTOMER_NAV);
 const TABS = [
   { to: '/app', label: 'Home', icon: House, end: true },
   { to: '/app/send', label: 'Send', icon: Send },
@@ -129,7 +131,8 @@ export function CustomerLayout() {
   const nav = useNavigate();
   const loc = useLocation();
   const pending = ['PENDING_APPROVAL', 'REJECTED'].includes(me?.profile?.status);
-  const items = pending ? CUSTOMER_NAV.filter((i) => APPLICANT_PATHS.includes(i.to)) : CUSTOMER_NAV;
+  const nav_ = customerNav(!!me?.profile?.merchant);
+  const items = pending ? nav_.filter((i) => APPLICANT_PATHS.includes(i.to)) : nav_;
   const tabs = pending ? APPLICANT_TABS : TABS;
   return (
     <div className="min-h-dvh bg-ink-50">
@@ -180,13 +183,13 @@ export function CustomerLayout() {
 }
 
 export function MorePage() {
-  const { signOut } = useAuth();
+  const { me, signOut } = useAuth();
   const nav = useNavigate();
   return (
     <div>
       <h1 className="mb-4 text-2xl font-extrabold tracking-tight">More</h1>
       <div className="grid grid-cols-3 gap-3">
-        {CUSTOMER_NAV.filter((i) => !['/app', '/app/send', '/app/cards', '/app/loans'].includes(i.to)).map((i) => (
+        {customerNav(!!me?.profile?.merchant).filter((i) => !['/app', '/app/send', '/app/cards', '/app/loans'].includes(i.to)).map((i) => (
           <Link key={i.to} to={i.to} className="flex flex-col items-center gap-2 rounded-2xl border border-ink-100 bg-white p-4 text-center text-xs font-bold text-ink-700 shadow-card">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><i.icon className="h-5 w-5" /></span>{i.label}
           </Link>

@@ -1,6 +1,6 @@
 # Tatmaq Digital Banking System
 
-A complete digital banking platform for **Tatmaq Bank Limited** (Zimbabwe): a customer web app (mobile-first), a staff admin portal, and a double-entry ledger underneath both. It covers onboarding with KYC, current/savings/fixed-term/business accounts, deposits, withdrawals, internal transfers, interest, lending, cards (through an authorised issuer), charges, reconciliation, compliance monitoring, financial reports and a tamper-evident audit trail.
+A complete digital banking platform for **Tatmaq Bank Limited** (Zimbabwe): a customer web app (mobile-first), a staff admin portal, and a double-entry ledger underneath both. It covers onboarding with KYC, current/savings/fixed-term/business accounts, deposits, withdrawals, internal transfers, interest, lending, Tatmaq's own QR cards (printed by Tatmaq, accepted by approved merchants with the customer's PIN), charges, reconciliation, compliance monitoring, financial reports and a tamper-evident audit trail.
 
 It deploys to **Vercel** (website and API) with **Supabase** (PostgreSQL), straight from GitHub. **Start with [DEPLOY.md](DEPLOY.md).**
 
@@ -84,9 +84,11 @@ Password `Demo-Pass-2026!`, transaction PIN `2468`. Staff always get a one-time 
 
 ## What is in it
 
-**Customer app** (`/app`): a home screen with the balance, total savings, money in and out, debit cards and eight one-tap actions; accounts with a period summary (opening balance, deposits, withdrawals, interest, charges, closing balance) and statements (PDF/CSV); send money (recipient name check, PIN, one-time code above a threshold); deposit; withdraw; savings and fixed deposits (accrued, approved and paid interest shown separately, with an "Interest details" view of how each figure was worked out); loans (apply with a live quote and eligibility checks, e-sign the agreement, repay, settle early, loan statements); cards (request, activate, freeze, limits, replace, report lost); documents (account opening form, terms, receipts, agreements); profile and limits; security and devices.
+**Customer app** (`/app`): a home screen with the balance, total savings, money in and out, QR cards and eight one-tap actions; accounts with a period summary (opening balance, deposits, withdrawals, interest, charges, closing balance) and statements (PDF/CSV); send money (recipient name check, PIN, one-time code above a threshold); deposit; withdraw; savings and fixed deposits (accrued, approved and paid interest shown separately, with an "Interest details" view of how each figure was worked out); loans (apply with a live quote and eligibility checks, e-sign the agreement, repay, settle early, loan statements); cards (request, activate, show the QR to pay, freeze, limits, replace, report lost) and, for approved merchants, **Accept payments** (scan or type a card's code; the customer enters their own PIN); documents (account opening form, terms, receipts, agreements); profile and limits; security and devices.
 
-**Admin portal** (`/admin`): dashboard with every KPI and charts (including revenue and expenses), approvals queue, customers and KYC, account views with statements, deposits, withdrawals (cash handed over against the customer's acknowledgement), the general journal with customer transfers and manual adjustments, loans (review, decision, agreement, payout, arrears), savings products (including how interest is calculated) and interest runs, common fund, charges and limits, cards, overdraft facilities, 14 financial reports, reconciliation and **settlement monitoring**, compliance alerts, audit trail with integrity check, staff and **role permissions**, go-live checklist and two-person go-live, settings and **encrypted backups**, system health, bank statement import, and (demo only) simulation tools.
+**Admin portal** (`/admin`): dashboard with every KPI and charts (including revenue and expenses), approvals queue, customers and KYC, account views with statements, deposits, withdrawals (cash handed over against the customer's acknowledgement), the general journal with customer transfers and manual adjustments, loans (review, decision, agreement, payout, arrears), savings products (including how interest is calculated) and interest runs, common fund, charges and limits, cards (approve, **print**, and the switch for QR payments), approving merchants, overdraft facilities, 14 financial reports, reconciliation and **settlement monitoring**, compliance alerts, audit trail with integrity check, staff and **role permissions**, go-live checklist and two-person go-live, settings and **encrypted backups**, system health, bank statement import, and (demo only) simulation tools.
+
+**Tatmaq QR cards**: Tatmaq's own cards, not a Visa or Mastercard. A card has no card number, chip or magnetic stripe: it has a public code, printed on it and held in a QR, and the customer's own PIN authorises every payment. Staff print the card from **Admin > Cards**; a customer a Super Administrator has approved as a merchant scans it (or types its code) on **Accept payments**, and the customer enters their PIN on that phone. A payment is an ordinary transfer into the merchant's account, with the usual limits, a smaller cap per payment and a daily cap per card. Cards can be issued from the first day, but **paying with them is off until a Super Administrator switches it on**. See `docs/architecture.md`.
 
 **Two displays**: the whole interface comes in a **Classic** look (warm paper, Oxford navy and brass) and an **Executive** look (deep navy and gold), switched by a small control in every layout and remembered per device. See `docs/architecture.md`.
 
@@ -101,7 +103,7 @@ api/index.mjs       the generated single-file server that Vercel runs (committed
 server/src/
   db/               connection and TLS, migrations (embedded in the bundle), row level security hardening
   services/         banking logic: ledger, deposits, withdrawals, transfers, interest, loans, fund, reports, gate, go-live, TOTP, statement import...
-  adapters/         messaging (SMTP, Twilio), payment settlement (manual), card issuer, plus the simulated versions for the demo
+  adapters/         messaging (SMTP, Twilio), payment settlement (manual), cards (Tatmaq's own QR cards need no outside issuer), plus the simulated versions for the demo
   http/             Express routes, auth/CSRF/idempotency/rate-limit middleware
   ops/              backups, the nightly job, database preparation
   runtime.ts        what stops a deployment from serving (missing settings, unreachable or unmigrated database, demo data online)
@@ -120,7 +122,7 @@ docs/               architecture, blueprint compliance, go-live checklist
 npm test            # server tests against a separate test database
 npm run typecheck   # server and client
 npm run e2e         # browser checks of the demo (needs the server running on a fresh demo seed, see e2e/README.md)
-node e2e/online.mjs # the online installation from first run to live money (see the header of that file)
+node e2e/online.mjs # the online installation from first run to live money, including QR cards (see the header of that file)
 ```
 
 ## Backups

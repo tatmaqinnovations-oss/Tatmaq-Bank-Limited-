@@ -64,7 +64,7 @@ describe('first-run setup of an empty deployment', () => {
     expect(res.data.mode).toBe('created');
 
     const cfg = (await c.call('GET', '/api/public/config')).data;
-    expect(cfg).toMatchObject({ ready: true, mode: 'SETUP', simulation: false, registrationOpen: false, demo: null, features: { moneyMovement: false, cards: false, loans: false } });
+    expect(cfg).toMatchObject({ ready: true, mode: 'SETUP', simulation: false, registrationOpen: false, demo: null, features: { moneyMovement: false, cards: true, qrPayments: false, loans: false } });
     expect(cfg.notice).toContain('not yet taking money');
     expect(cfg.emailRequired).toBe(true); // no SMS provider: codes go by email
 

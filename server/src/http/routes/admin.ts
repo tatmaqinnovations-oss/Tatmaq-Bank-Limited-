@@ -21,7 +21,8 @@ import { fundMovements, fundSummary } from '../../services/fund';
 import { EXPENSE_CATEGORIES } from '../../services/chart';
 import { cancelApproval, createApprovalRequest, decideApproval, listApprovals } from '../../services/approvals';
 import { RBZ_RULES } from '../../services/fees';
-import { approveCard, listCards, rejectCard, simulateCardAuthorisation } from '../../services/cards';
+import { approveCard, listCards, printCard, rejectCard, simulateCardAuthorisation, staffView } from '../../services/cards';
+import { cardPaymentsStatus, setCardPaymentsEnabled, setMerchant } from '../../services/qrpay';
 import { REPORT_LIST, reportToCsv, runReport } from '../../services/reports';
 import { approveReconciliation, autoMatch, createReconciliationRecord, injectStatementException, listReconciliations, listStatementLines, resolveLine, settlementReport } from '../../services/recon';
 import { importStatement, listImports } from '../../services/statementImport';
@@ -84,7 +85,7 @@ adminRouter.get('/customers/:id', requirePermission('customers.view'), async (re
   const c = await getCustomer(pool, id);
   const [accounts, documents, loans, deposits, alerts, cards] = await Promise.all([
     listAccounts(pool, id), listDocuments(pool, { customerId: id }), listLoans(pool, { customerId: id }), listDeposits(pool, { customerId: id, limit: 10 }),
-    query<any>(pool, 'SELECT id, rule_code, severity, status, created_at FROM suspicious_alerts WHERE customer_id = $1 ORDER BY id DESC LIMIT 10', [id]), listCards(pool, { customerId: id }),
+    query<any>(pool, 'SELECT id, rule_code, severity, status, created_at FROM suspicious_alerts WHERE customer_id = $1 ORDER BY id DESC LIMIT 10', [id]), listCards(pool, { customerId: id }).then((cs) => cs.map(staffView)),
   ]);
   const approver = c.approved_by ? await one<any>(pool, 'SELECT full_name FROM employees WHERE user_id = $1', [c.approved_by]) : null;
   const user = await one<any>(pool, 'SELECT status, last_login_at, mfa_required FROM users WHERE id = $1', [c.user_id]);
@@ -364,7 +365,23 @@ adminRouter.post('/limits/propose', requirePermission('limits.manage'), async (r
 
 // ----------------------------------------------------------------------------- cards
 
-adminRouter.get('/cards', requirePermission('cards.view'), async (req, res) => res.json({ cards: await listCards(pool, { status: req.query.status as string | undefined }) }));
+adminRouter.get('/cards', requirePermission('cards.view'), async (req, res) => res.json({ cards: (await listCards(pool, { status: req.query.status as string | undefined })).map(staffView) }));
+adminRouter.get('/cards/:id/print', requirePermission('cards.manage'), async (req, res) => {
+  const origin = config.deployment.publicUrl ?? `${req.protocol}://${req.get("host")}`;
+  sendFile(res, await printCard(intParam(req, 'id'), origin, req.auth!.actor, req.ctx), 'inline');
+});
+// Letting customers pay with QR cards is a Super Administrator decision: the whole facility, and each merchant, start off.
+adminRouter.get('/card-payments', requirePermission('cards.view'), async (_req, res) => res.json(await cardPaymentsStatus(pool)));
+adminRouter.post('/card-payments', requirePermission('cards.merchants'), async (req, res) => {
+  const b = parse(z.object({ enabled: z.boolean(), confirmed: z.boolean().default(false) }), req.body);
+  await setCardPaymentsEnabled(b.enabled, b.confirmed, req.auth!.actor, req.ctx);
+  res.json(await cardPaymentsStatus(pool));
+});
+adminRouter.post('/customers/:id/merchant', requirePermission('cards.merchants'), async (req, res) => {
+  const b = parse(z.object({ enabled: z.boolean(), reason: z.string().trim().min(5).max(200) }), req.body);
+  await setMerchant(intParam(req, 'id'), b.enabled, b.reason, req.auth!.actor, req.ctx);
+  res.json({ ok: true });
+});
 adminRouter.post('/cards/:id/approve', requirePermission('cards.manage'), async (req, res) => { await approveCard(intParam(req, 'id'), req.auth!.actor, req.ctx); res.json({ ok: true }); });
 adminRouter.post('/cards/:id/reject', requirePermission('cards.manage'), async (req, res) => {
   const b = parse(z.object({ reason: z.string().min(5).max(200) }), req.body);

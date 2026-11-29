@@ -107,7 +107,7 @@ export const publicProfile = (c: any) => ({
   id: c.id, customerNumber: c.customer_number, type: c.type, fullName: c.full_name, dateOfBirth: c.date_of_birth, nationalId: c.national_id,
   phone: c.phone, email: c.email, address: c.address, nextOfKin: c.next_of_kin, business: c.business, employment: c.employment,
   status: c.status, kycStatus: c.kyc_status, kycTier: c.kyc_tier, rejectionReason: c.rejection_reason, createdAt: c.created_at,
-  approvedAt: c.approved_at, simulated: c.is_simulated, riskRating: c.risk_rating,
+  approvedAt: c.approved_at, simulated: c.is_simulated, riskRating: c.risk_rating, merchant: !!c.merchant_enabled,
 });
 
 export async function searchCustomers(db: Db, f: { q?: string; status?: string; limit?: number; offset?: number }) {

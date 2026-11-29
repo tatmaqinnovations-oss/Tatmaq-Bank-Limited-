@@ -94,7 +94,10 @@ const TERMS_SECTIONS: LegalSection[] = [
   {
     heading: '9. Cards',
     paragraphs: [
-      'Cards are issued through an authorised card partner. Tatmaq does not store your full card number, security code or card PIN. You can freeze or unfreeze a card, set limits and report it lost in the app. Report a lost or stolen card at once; you are not responsible for payments made after you report it.',
+      "A Tatmaq card is Tatmaq's own QR card. It is not a Visa or Mastercard card, and it has no card number, chip or magnetic stripe. It works only at Tatmaq merchants and Tatmaq branches.",
+      'Your card has a code printed on it and held in its QR. The code identifies the card. Your PIN authorises each payment, so keep it secret: Tatmaq will never ask you for it, and you should never tell it to anyone.',
+      'Each card payment is limited to an amount Tatmaq sets for your verification level, and each card has a daily limit that you can change in the app within the limits on your account. A payment is taken from the account linked to the card at once, and we send you a message for every payment.',
+      'You can freeze or unfreeze a card, set its daily limit and report it lost or stolen in the app. Report a lost or stolen card at once; you are not responsible for payments made after you report it. A card reported lost is blocked for good and can be replaced for the fee shown in Rates and charges.',
     ],
   },
   {
@@ -148,7 +151,7 @@ const PRIVACY_SECTIONS: LegalSection[] = [
   {
     heading: '3. Who sees it',
     paragraphs: [
-      'Only staff who need it for their work, and each time they open your documents it is recorded. We share information with our partner bank, payment channels, card issuer and SMS or email providers only as needed to provide the service, and with regulators, tax and law-enforcement authorities when the law requires. We do not sell your information.',
+      'Only staff who need it for their work, and each time they open your documents it is recorded. We share information with our partner bank, payment channels and SMS or email providers only as needed to provide the service. A merchant you pay with your card sees your first name, the first letter of your surname and the amount, and with regulators, tax and law-enforcement authorities when the law requires. We do not sell your information.',
     ],
   },
   {

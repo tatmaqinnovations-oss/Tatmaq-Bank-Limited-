@@ -73,7 +73,7 @@ export function SimulationPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Card authorisation" subtitle="Act as the card issuer asking Tatmaq to approve a payment." icon={<CreditCard className="h-[18px] w-[18px]" />} />
+          <CardHeader title="Card authorisation" subtitle="Act as a shop taking a card payment, to test balances, limits and card status." icon={<CreditCard className="h-[18px] w-[18px]" />} />
           <Async q={cards}>
             {({ cards: list }) => (
               <div className="space-y-3 p-5">

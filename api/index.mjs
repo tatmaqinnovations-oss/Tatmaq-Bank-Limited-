@@ -217,11 +217,11 @@ var require_cookie = __commonJS({
 // node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "node_modules/cookie-signature/index.js"(exports) {
-    var crypto18 = __require("crypto");
+    var crypto19 = __require("crypto");
     exports.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if ("string" != typeof secret) throw new TypeError("Secret string must be provided.");
-      return val + "." + crypto18.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto19.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Signed cookie string must be provided.");
@@ -230,7 +230,7 @@ var require_cookie_signature = __commonJS({
       return sha1(mac3) == sha1(val) ? str : false;
     };
     function sha1(str) {
-      return crypto18.createHash("sha1").update(str).digest("hex");
+      return crypto19.createHash("sha1").update(str).digest("hex");
     }
   }
 });
@@ -19761,14 +19761,14 @@ var require_etag = __commonJS({
   "node_modules/etag/index.js"(exports, module) {
     "use strict";
     module.exports = etag;
-    var crypto18 = __require("crypto");
+    var crypto19 = __require("crypto");
     var Stats = __require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash2 = crypto18.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash2 = crypto19.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash2 + '"';
     }
@@ -23527,17 +23527,17 @@ var require_dist3 = __commonJS({
 // node_modules/express/node_modules/cookie-signature/index.js
 var require_cookie_signature2 = __commonJS({
   "node_modules/express/node_modules/cookie-signature/index.js"(exports) {
-    var crypto18 = __require("crypto");
+    var crypto19 = __require("crypto");
     exports.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto18.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto19.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(input2, secret) {
       if ("string" != typeof input2) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input2.slice(0, input2.lastIndexOf(".")), expectedInput = exports.sign(tentativeValue, secret), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input2);
-      return expectedBuffer.length === inputBuffer.length && crypto18.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto19.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -38290,7 +38290,7 @@ var require_disk = __commonJS({
     var fs11 = __require("fs");
     var os4 = __require("os");
     var path8 = __require("path");
-    var crypto18 = __require("crypto");
+    var crypto19 = __require("crypto");
     var pipeline4 = __require("stream").pipeline;
     var MulterError = require_multer_error();
     var openStreams = /* @__PURE__ */ new WeakMap();
@@ -38302,7 +38302,7 @@ var require_disk = __commonJS({
       if (flush.onClosed) flush.onClosed();
     }
     function getFilename(req, file2, cb) {
-      crypto18.randomBytes(16, function(err, raw) {
+      crypto19.randomBytes(16, function(err, raw) {
         cb(err, err ? void 0 : raw.toString("hex"));
       });
     }
@@ -39876,7 +39876,7 @@ var require_cert_signatures = __commonJS({
 var require_sasl = __commonJS({
   "node_modules/pg/lib/crypto/sasl.js"(exports, module) {
     "use strict";
-    var crypto18 = require_utils6();
+    var crypto19 = require_utils6();
     var { signatureAlgorithmHashFromCertificate } = require_cert_signatures();
     function saslprep2(password) {
       const nonAsciiSpace = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g;
@@ -39894,7 +39894,7 @@ var require_sasl = __commonJS({
       if (mechanism === "SCRAM-SHA-256-PLUS" && typeof stream2.getPeerCertificate !== "function") {
         throw new Error("SASL: Mechanism SCRAM-SHA-256-PLUS requires a certificate");
       }
-      const clientNonce = crypto18.randomBytes(18).toString("base64");
+      const clientNonce = crypto19.randomBytes(18).toString("base64");
       const gs2Header = mechanism === "SCRAM-SHA-256-PLUS" ? "p=tls-server-end-point" : stream2 ? "y" : "n";
       return {
         mechanism,
@@ -39936,20 +39936,20 @@ var require_sasl = __commonJS({
         const peerCert = stream2.getPeerCertificate().raw;
         let hashName = signatureAlgorithmHashFromCertificate(peerCert);
         if (hashName === "MD5" || hashName === "SHA-1") hashName = "SHA-256";
-        const certHash = await crypto18.hashByName(hashName, peerCert);
+        const certHash = await crypto19.hashByName(hashName, peerCert);
         const bindingData = Buffer.concat([Buffer.from("p=tls-server-end-point,,"), Buffer.from(certHash)]);
         channelBinding = bindingData.toString("base64");
       }
       const clientFinalMessageWithoutProof = "c=" + channelBinding + ",r=" + sv.nonce;
       const authMessage = clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
       const saltBytes = Buffer.from(sv.salt, "base64");
-      const saltedPassword = await crypto18.deriveKey(saslprep2(password), saltBytes, sv.iteration);
-      const clientKey = await crypto18.hmacSha256(saltedPassword, "Client Key");
-      const storedKey = await crypto18.sha256(clientKey);
-      const clientSignature = await crypto18.hmacSha256(storedKey, authMessage);
+      const saltedPassword = await crypto19.deriveKey(saslprep2(password), saltBytes, sv.iteration);
+      const clientKey = await crypto19.hmacSha256(saltedPassword, "Client Key");
+      const storedKey = await crypto19.sha256(clientKey);
+      const clientSignature = await crypto19.hmacSha256(storedKey, authMessage);
       const clientProof = xorBuffers(Buffer.from(clientKey), Buffer.from(clientSignature)).toString("base64");
-      const serverKey = await crypto18.hmacSha256(saltedPassword, "Server Key");
-      const serverSignatureBytes = await crypto18.hmacSha256(serverKey, authMessage);
+      const serverKey = await crypto19.hmacSha256(saltedPassword, "Server Key");
+      const serverSignatureBytes = await crypto19.hmacSha256(serverKey, authMessage);
       session.message = "SASLResponse";
       session.serverSignature = Buffer.from(serverSignatureBytes).toString("base64");
       session.response = clientFinalMessageWithoutProof + ",p=" + clientProof;
@@ -41283,9 +41283,9 @@ var require_parser = __commonJS({
     exports.Parser = void 0;
     var messages_1 = require_messages();
     var buffer_reader_1 = require_buffer_reader();
-    var CODE_LENGTH = 1;
+    var CODE_LENGTH2 = 1;
     var LEN_LENGTH = 4;
-    var HEADER_LENGTH = CODE_LENGTH + LEN_LENGTH;
+    var HEADER_LENGTH = CODE_LENGTH2 + LEN_LENGTH;
     var LATEINIT_LENGTH = -1;
     var emptyBuffer = Buffer.allocUnsafe(0);
     var Parser = class {
@@ -41305,8 +41305,8 @@ var require_parser = __commonJS({
         let offset = this.bufferOffset;
         while (offset + HEADER_LENGTH <= bufferFullLength) {
           const code2 = this.buffer[offset];
-          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH);
-          const fullMessageLength = CODE_LENGTH + length;
+          const length = this.buffer.readUInt32BE(offset + CODE_LENGTH2);
+          const fullMessageLength = CODE_LENGTH2 + length;
           if (fullMessageLength + offset <= bufferFullLength) {
             const message = this.handlePacket(offset + HEADER_LENGTH, code2, length, this.buffer);
             callback(message);
@@ -42188,7 +42188,7 @@ var require_client = __commonJS({
     var Query2 = require_query();
     var defaults2 = require_defaults();
     var Connection2 = require_connection();
-    var crypto18 = require_utils6();
+    var crypto19 = require_utils6();
     var activeQueryDeprecationNotice = nodeUtils.deprecate(
       () => {
       },
@@ -42443,7 +42443,7 @@ var require_client = __commonJS({
       _handleAuthMD5Password(msg) {
         this._getPassword(async () => {
           try {
-            const hashedPassword = await crypto18.postgresMd5PasswordHash(this.user, this.password, msg.salt);
+            const hashedPassword = await crypto19.postgresMd5PasswordHash(this.user, this.password, msg.salt);
             this.connection.password(hashedPassword);
           } catch (e) {
             this.emit("error", e);
@@ -57851,6 +57851,31 @@ var init_nodemailer = __esm({
   }
 });
 
+// server/src/lib/cardcode.ts
+import crypto10 from "node:crypto";
+function newCardCode() {
+  let out = "";
+  for (const b of crypto10.randomBytes(CODE_LENGTH)) out += ALPHABET[b & 31];
+  return out;
+}
+function parseCardCode(input2) {
+  let s = String(input2 ?? "").trim();
+  const fromAddress = /\/c\/([^/?#\s]+)/i.exec(s);
+  if (fromAddress) s = fromAddress[1];
+  s = s.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  return VALID.test(s) ? s : null;
+}
+var ALPHABET, CODE_LENGTH, VALID, cardAddress;
+var init_cardcode = __esm({
+  "server/src/lib/cardcode.ts"() {
+    "use strict";
+    ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    CODE_LENGTH = 12;
+    VALID = /^[0-9A-HJKMNP-TV-Z]{12}$/;
+    cardAddress = (origin, code2) => `${origin.replace(/\/+$/, "")}/c/${code2}`;
+  }
+});
+
 // server/src/services/settings.ts
 var settings_exports = {};
 __export(settings_exports, {
@@ -57911,6 +57936,8 @@ var init_settings = __esm({
       // Not a real default: an installation has no mode until it is initialised (see getMode). Present so the key is typed.
       "system.mode": "SETUP",
       "registration.open": false,
+      // Tatmaq QR card payments between cardholders and merchants. Off until a Super Administrator confirms they are permitted under Tatmaq's licence.
+      "cardpay.enabled": false,
       "legal.published": null,
       "system.go_live": null,
       "system.auto_advance": true,
@@ -57958,7 +57985,7 @@ var init_settings = __esm({
 });
 
 // server/src/adapters/index.ts
-import crypto10 from "node:crypto";
+import crypto11 from "node:crypto";
 async function deliver(id, m) {
   const provider = providers[m.channel];
   try {
@@ -57998,13 +58025,13 @@ async function adapterStatus(db) {
   return {
     messaging: { name: sim2 ? "Simulated message outbox" : [channels.EMAIL ? "Email" : null, channels.SMS ? "SMS" : null].filter(Boolean).join(" and ") || "No email or SMS provider configured", live, channels },
     payments: { name: settlement === "SIMULATED" ? "Simulated payment channel" : "Manual settlement: staff pay out from the safeguarding account and confirm each payment", live: settlement === "PARTNER", settlement },
-    cards: { name: sim2 ? "Simulated card issuer" : "No card issuer connected", live: false, available: cards }
+    cards: { name: sim2 ? "Simulated QR cards" : "Tatmaq QR cards (Tatmaq's own cards, not Visa or Mastercard)", live: !sim2, available: cards }
   };
 }
 async function outboxFor(db, userId, limit2 = 30) {
   return query(db, "SELECT * FROM outbox_messages WHERE user_id = $1 ORDER BY id DESC LIMIT $2", [userId, limit2]);
 }
-var maskCodes, SmtpEmail, TwilioSms, providers, Messaging, Payments, Cards, adapters;
+var maskCodes, SmtpEmail, TwilioSms, providers, Messaging, Payments, TatmaqQrCards, adapters;
 var init_adapters = __esm({
   "server/src/adapters/index.ts"() {
     "use strict";
@@ -58012,6 +58039,7 @@ var init_adapters = __esm({
     init_config();
     init_pool();
     init_errors();
+    init_cardcode();
     init_settings();
     maskCodes = (body) => body.replace(/\b\d{6}\b/g, "\u2022\u2022\u2022\u2022\u2022\u2022");
     SmtpEmail = class {
@@ -58084,7 +58112,7 @@ var init_adapters = __esm({
         if (await this.settlement(db) !== "SIMULATED") {
           throw new AppError(409, "MANUAL_SETTLEMENT", "This payment is made by staff from the safeguarding account and confirmed in the system. It cannot be paid automatically.");
         }
-        const channelReference = `SIM-${crypto10.randomBytes(5).toString("hex").toUpperCase()}`;
+        const channelReference = `SIM-${crypto11.randomBytes(5).toString("hex").toUpperCase()}`;
         const valueDate = await getBusinessDate(db);
         await query(
           db,
@@ -58105,23 +58133,20 @@ var init_adapters = __esm({
         );
       }
     };
-    Cards = class {
-      name = "Card issuer";
-      async available(db) {
-        return isSimulation(db);
+    TatmaqQrCards = class {
+      name = "Tatmaq QR cards";
+      async available() {
+        return true;
       }
-      async isLive() {
-        return false;
+      /** Real once the installation handles real money; in simulation the cards and the payments are pretend. */
+      async isLive(db) {
+        return !await isSimulation(db);
       }
       async issue(db, _req) {
-        if (!await this.available(db)) throw new AppError(501, "CARDS_UNAVAILABLE", "Cards are not available yet. They open once an authorised card issuer is connected.");
+        let code2 = newCardCode();
+        while (await one(db, "SELECT 1 FROM cards WHERE public_code = $1", [code2])) code2 = newCardCode();
         const now = /* @__PURE__ */ new Date();
-        return {
-          token: `simtok_${crypto10.randomUUID()}`,
-          last4: String(crypto10.randomInt(0, 1e4)).padStart(4, "0"),
-          expiryMonth: now.getUTCMonth() + 1,
-          expiryYear: now.getUTCFullYear() + 4
-        };
+        return { token: `tqc_${code2}`, publicCode: code2, last4: code2.slice(-4), expiryMonth: now.getUTCMonth() + 1, expiryYear: now.getUTCFullYear() + 4 };
       }
       async setStatus() {
       }
@@ -58129,7 +58154,7 @@ var init_adapters = __esm({
     adapters = {
       messaging: new Messaging(),
       payments: new Payments(),
-      cards: new Cards()
+      cards: new TatmaqQrCards()
     };
   }
 });
@@ -58316,7 +58341,8 @@ var init_rbac = __esm({
       "fees.manage": "Configure charges and levies",
       "limits.manage": "Configure transaction limits and thresholds",
       "cards.view": "View cards",
-      "cards.manage": "Approve card requests and manage cards",
+      "cards.manage": "Approve card requests, print cards and manage cards",
+      "cards.merchants": "Allow customers to accept QR card payments (merchants)",
       "reports.view": "View financial reports",
       "reconciliation.manage": "Run bank reconciliation",
       "compliance.view": "View suspicious-activity alerts",
@@ -62793,7 +62819,7 @@ var require_canvas = __commonJS({
 var require_browser2 = __commonJS({
   "node_modules/qrcode/lib/browser.js"(exports) {
     var canPromise = require_can_promise();
-    var QRCode2 = require_qrcode();
+    var QRCode3 = require_qrcode();
     var CanvasRenderer = require_canvas();
     var SvgRenderer = require_svg_tag();
     function renderCanvas(renderFunc, canvas, text, opts, cb) {
@@ -62836,7 +62862,7 @@ var require_browser2 = __commonJS({
         }
         return new Promise(function(resolve3, reject) {
           try {
-            const data = QRCode2.create(text, opts);
+            const data = QRCode3.create(text, opts);
             resolve3(renderFunc(data, canvas, opts));
           } catch (e) {
             reject(e);
@@ -62844,13 +62870,13 @@ var require_browser2 = __commonJS({
         });
       }
       try {
-        const data = QRCode2.create(text, opts);
+        const data = QRCode3.create(text, opts);
         cb(null, renderFunc(data, canvas, opts));
       } catch (e) {
         cb(e);
       }
     }
-    exports.create = QRCode2.create;
+    exports.create = QRCode3.create;
     exports.toCanvas = renderCanvas.bind(null, CanvasRenderer.render);
     exports.toDataURL = renderCanvas.bind(null, CanvasRenderer.renderToDataURL);
     exports.toString = renderCanvas.bind(null, function(data, _, opts) {
@@ -62863,7 +62889,7 @@ var require_browser2 = __commonJS({
 var require_server = __commonJS({
   "node_modules/qrcode/lib/server.js"(exports) {
     var canPromise = require_can_promise();
-    var QRCode2 = require_qrcode();
+    var QRCode3 = require_qrcode();
     var PngRenderer = require_png2();
     var Utf8Renderer = require_utf8();
     var TerminalRenderer = require_terminal2();
@@ -62920,7 +62946,7 @@ var require_server = __commonJS({
       if (!params.cb) {
         return new Promise(function(resolve3, reject) {
           try {
-            const data = QRCode2.create(text, params.opts);
+            const data = QRCode3.create(text, params.opts);
             return renderFunc(data, params.opts, function(err, data2) {
               return err ? reject(err) : resolve3(data2);
             });
@@ -62930,13 +62956,13 @@ var require_server = __commonJS({
         });
       }
       try {
-        const data = QRCode2.create(text, params.opts);
+        const data = QRCode3.create(text, params.opts);
         return renderFunc(data, params.opts, params.cb);
       } catch (e) {
         params.cb(e);
       }
     }
-    exports.create = QRCode2.create;
+    exports.create = QRCode3.create;
     exports.toCanvas = require_browser2().toCanvas;
     exports.toString = function toString(text, opts, cb) {
       const params = checkParams(text, opts, cb);
@@ -62987,7 +63013,7 @@ var require_lib6 = __commonJS({
 });
 
 // server/src/services/totp.ts
-import crypto11 from "node:crypto";
+import crypto12 from "node:crypto";
 function base32Encode(buf) {
   let bits2 = 0;
   let value = 0;
@@ -62996,17 +63022,17 @@ function base32Encode(buf) {
     value = value << 8 | byte;
     bits2 += 8;
     while (bits2 >= 5) {
-      out += ALPHABET[value >>> bits2 - 5 & 31];
+      out += ALPHABET2[value >>> bits2 - 5 & 31];
       bits2 -= 5;
     }
   }
-  if (bits2 > 0) out += ALPHABET[value << 5 - bits2 & 31];
+  if (bits2 > 0) out += ALPHABET2[value << 5 - bits2 & 31];
   return out;
 }
 function hotp(secret, counter, digits = 6) {
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(counter));
-  const h = crypto11.createHmac("sha1", secret).update(msg).digest();
+  const h = crypto12.createHmac("sha1", secret).update(msg).digest();
   const offset = h[h.length - 1] & 15;
   const bin = (h[offset] & 127) << 24 | h[offset + 1] << 16 | h[offset + 2] << 8 | h[offset + 3];
   return String(bin % 10 ** digits).padStart(digits, "0");
@@ -63019,14 +63045,14 @@ function matchTotp(secret, code2, atMs = Date.now(), window2 = 1) {
   return hit;
 }
 function seal(secret) {
-  const iv = crypto11.randomBytes(12);
-  const cipher = crypto11.createCipheriv("aes-256-gcm", sealKey(), iv);
+  const iv = crypto12.randomBytes(12);
+  const cipher = crypto12.createCipheriv("aes-256-gcm", sealKey(), iv);
   const data = Buffer.concat([cipher.update(secret), cipher.final()]);
   return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64url")).join(".");
 }
 function unseal(stored) {
   const [iv, tag, data] = stored.split(".").map((p) => Buffer.from(p, "base64url"));
-  const decipher = crypto11.createDecipheriv("aes-256-gcm", sealKey(), iv);
+  const decipher = crypto12.createDecipheriv("aes-256-gcm", sealKey(), iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]);
 }
@@ -63038,7 +63064,7 @@ async function beginEnrolment(userId) {
   if (row?.pending_secret_enc) {
     secret = unseal(row.pending_secret_enc);
   } else {
-    secret = crypto11.randomBytes(20);
+    secret = crypto12.randomBytes(20);
     await query(
       pool,
       `INSERT INTO staff_totp (user_id, pending_secret_enc) VALUES ($1, $2)
@@ -63060,7 +63086,7 @@ async function confirmEnrolment(userId, code2) {
 }
 async function issueRecoveryCodes(userId) {
   const codes = Array.from({ length: RECOVERY_CODES }, () => {
-    const raw = Array.from({ length: 12 }, () => RECOVERY_ALPHABET[crypto11.randomInt(RECOVERY_ALPHABET.length)]).join("");
+    const raw = Array.from({ length: 12 }, () => RECOVERY_ALPHABET[crypto12.randomInt(RECOVERY_ALPHABET.length)]).join("");
     return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
   });
   await withTx(async (tx) => {
@@ -63090,7 +63116,7 @@ async function totpStatus(userId) {
   const left = await one(pool, "SELECT count(*) AS n FROM staff_recovery_codes WHERE user_id = $1 AND used_at IS NULL", [userId]);
   return { enrolled: !!row?.confirmed_at, enrolledAt: row?.confirmed_at ?? null, recoveryCodesLeft: left?.n ?? 0 };
 }
-var import_qrcode, ALPHABET, STEP_SECONDS, ISSUER, RECOVERY_CODES, RECOVERY_ALPHABET, timeStep, sealKey, recoveryHash;
+var import_qrcode, ALPHABET2, STEP_SECONDS, ISSUER, RECOVERY_CODES, RECOVERY_ALPHABET, timeStep, sealKey, recoveryHash;
 var init_totp = __esm({
   "server/src/services/totp.ts"() {
     "use strict";
@@ -63099,14 +63125,14 @@ var init_totp = __esm({
     init_pool();
     init_crypto();
     init_errors();
-    ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    ALPHABET2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     STEP_SECONDS = 30;
     ISSUER = "Tatmaq";
     RECOVERY_CODES = 10;
     RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
     timeStep = (atMs = Date.now()) => Math.floor(atMs / 1e3 / STEP_SECONDS);
-    sealKey = () => Buffer.from(crypto11.hkdfSync("sha256", config.secrets.docKey, Buffer.alloc(0), "tatmaq-totp-secret-v1", 32));
-    recoveryHash = (userId, code2) => crypto11.createHmac("sha256", config.secrets.sessionPepper).update(`recovery:${userId}:${code2.toLowerCase().replace(/[\s-]/g, "")}`).digest("hex");
+    sealKey = () => Buffer.from(crypto12.hkdfSync("sha256", config.secrets.docKey, Buffer.alloc(0), "tatmaq-totp-secret-v1", 32));
+    recoveryHash = (userId, code2) => crypto12.createHmac("sha256", config.secrets.sessionPepper).update(`recovery:${userId}:${code2.toLowerCase().replace(/[\s-]/g, "")}`).digest("hex");
   }
 });
 
@@ -63135,7 +63161,7 @@ __export(auth_exports, {
   startAuthenticatorEnrolment: () => startAuthenticatorEnrolment,
   verifyTxnPin: () => verifyTxnPin
 });
-import crypto12 from "node:crypto";
+import crypto13 from "node:crypto";
 async function findUser(db, identifier) {
   const id = identifier.trim();
   const phone2 = /^[+\d][\d\s+()-]{6,}$/.test(id) ? normalisePhone(id) : null;
@@ -63149,13 +63175,13 @@ async function findUser(db, identifier) {
 }
 function signChallenge(payload) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const sig = crypto12.createHmac("sha256", config.secrets.sessionPepper).update(`mfa:${body}`).digest("base64url");
+  const sig = crypto13.createHmac("sha256", config.secrets.sessionPepper).update(`mfa:${body}`).digest("base64url");
   return `${body}.${sig}`;
 }
 function readChallenge(token2, purpose = "MFA") {
   const [body, sig] = token2.split(".");
   if (!body || !sig) throw unauthorized("Invalid or expired verification session", "BAD_CHALLENGE");
-  const expected = crypto12.createHmac("sha256", config.secrets.sessionPepper).update(`mfa:${body}`).digest("base64url");
+  const expected = crypto13.createHmac("sha256", config.secrets.sessionPepper).update(`mfa:${body}`).digest("base64url");
   if (!safeEqual(sig, expected)) throw unauthorized("Invalid or expired verification session", "BAD_CHALLENGE");
   const payload = JSON.parse(Buffer.from(body, "base64url").toString());
   if (payload.exp < Date.now()) throw unauthorized("Verification session expired. Please sign in again.", "BAD_CHALLENGE");
@@ -64014,7 +64040,7 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER ledger_lines_apply AFTER INSERT ON ledger_lines
   FOR EACH ROW EXECUTE FUNCTION apply_ledger_line();
-`, "002_operations.sql": "-- 002_operations.sql\n-- Holds, deposits, withdrawals, transfers, charges, limits and the generic maker-checker approval queue.\n\nCREATE TABLE balance_holds (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  reason TEXT NOT NULL,\n  reference TEXT,\n  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'RELEASED', 'CAPTURED')),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  released_at TIMESTAMPTZ\n);\nCREATE INDEX balance_holds_active_idx ON balance_holds (account_id) WHERE status = 'ACTIVE';\n\nCREATE TABLE deposits (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  channel TEXT NOT NULL CHECK (channel IN ('CASH_OFFICE', 'BANK_TRANSFER', 'MOBILE_MONEY', 'PARTNER_BANK', 'OTHER')),\n  channel_reference TEXT,\n  payer_name TEXT,\n  proof_document_id BIGINT,\n  status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION'\n    CHECK (status IN ('PENDING_VERIFICATION', 'VERIFIED', 'POSTED', 'REJECTED', 'CANCELLED')),\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  receiving_officer_id BIGINT REFERENCES users (id),\n  verified_by BIGINT REFERENCES users (id),\n  verified_at TIMESTAMPTZ,\n  verification_notes TEXT,\n  approved_by BIGINT REFERENCES users (id),\n  approved_at TIMESTAMPTZ,\n  rejection_reason TEXT,\n  channel_confirmed BOOLEAN NOT NULL DEFAULT FALSE,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  posted_at TIMESTAMPTZ,\n  CHECK (verified_by IS NULL OR verified_by <> initiated_by),\n  CHECK (approved_by IS NULL OR approved_by <> initiated_by),\n  CHECK (approved_by IS NULL OR verified_by IS NULL OR approved_by <> verified_by)\n);\nCREATE INDEX deposits_status_idx ON deposits (status, submitted_at);\nCREATE INDEX deposits_account_idx ON deposits (account_id);\n\nCREATE TABLE withdrawals (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  fee_amount BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount >= 0),\n  levy_amount BIGINT NOT NULL DEFAULT 0 CHECK (levy_amount >= 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  method TEXT NOT NULL CHECK (method IN ('CASH_OFFICE', 'BANK_TRANSFER', 'MOBILE_MONEY')),\n  destination JSONB NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL'\n    CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'PAID', 'REJECTED', 'CANCELLED', 'FAILED')),\n  hold_id BIGINT REFERENCES balance_holds (id),\n  authorised_with TEXT NOT NULL DEFAULT 'PIN',\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  approved_at TIMESTAMPTZ,\n  processed_by BIGINT REFERENCES users (id),\n  processed_at TIMESTAMPTZ,\n  rejection_reason TEXT,\n  customer_ack JSONB,\n  officer_ack JSONB,\n  channel_reference TEXT,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  paid_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR approved_by <> initiated_by),\n  CHECK (processed_by IS NULL OR processed_by <> initiated_by)\n);\nCREATE INDEX withdrawals_status_idx ON withdrawals (status, requested_at);\nCREATE INDEX withdrawals_account_idx ON withdrawals (account_id);\n\nCREATE TABLE transfers (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  from_account_id BIGINT NOT NULL REFERENCES accounts (id),\n  to_account_id BIGINT NOT NULL REFERENCES accounts (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  fee_amount BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount >= 0),\n  levy_amount BIGINT NOT NULL DEFAULT 0 CHECK (levy_amount >= 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  narrative TEXT,\n  status TEXT NOT NULL DEFAULT 'POSTED' CHECK (status IN ('POSTED', 'FAILED', 'REVERSED')),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  authorised_with TEXT NOT NULL DEFAULT 'PIN',\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  CHECK (from_account_id <> to_account_id)\n);\nCREATE INDEX transfers_from_idx ON transfers (from_account_id, created_at DESC);\nCREATE INDEX transfers_to_idx ON transfers (to_account_id, created_at DESC);\n\n-- ---------------------------------------------------------------- charges, levies, limits\n\nCREATE TABLE fee_schedule (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL,\n  name TEXT NOT NULL,\n  applies_to TEXT NOT NULL CHECK (applies_to IN (\n    'TRANSFER', 'WITHDRAWAL', 'DEPOSIT', 'BALANCE_ENQUIRY', 'CARD_ISSUE', 'CARD_REPLACE',\n    'ACCOUNT_MONTHLY', 'STATEMENT', 'LOAN_PROCESSING', 'LOAN_LATE', 'EARLY_CLOSURE'\n  )),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  calc TEXT NOT NULL CHECK (calc IN ('FLAT', 'PERCENT')),\n  flat_amount BIGINT NOT NULL DEFAULT 0 CHECK (flat_amount >= 0),\n  percent_bps INT NOT NULL DEFAULT 0 CHECK (percent_bps >= 0),\n  min_amount BIGINT NOT NULL DEFAULT 0,\n  max_amount BIGINT,\n  free_per_month INT NOT NULL DEFAULT 0,\n  exempt_amount_up_to BIGINT NOT NULL DEFAULT 0,\n  exempt_balance_up_to BIGINT NOT NULL DEFAULT 0,\n  income_ledger_code TEXT NOT NULL DEFAULT '4200',\n  active BOOLEAN NOT NULL DEFAULT TRUE,\n  basis_note TEXT,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (code, currency)\n);\n\nCREATE TABLE levies (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL,\n  name TEXT NOT NULL,\n  applies_to TEXT[] NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  percent_bps INT NOT NULL DEFAULT 0 CHECK (percent_bps >= 0),\n  cap_amount BIGINT,\n  exempt_amount_up_to BIGINT NOT NULL DEFAULT 0,\n  enabled BOOLEAN NOT NULL DEFAULT FALSE,\n  payable_ledger_code TEXT NOT NULL DEFAULT '2300',\n  basis_note TEXT,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (code, currency)\n);\n\nCREATE TABLE limit_policies (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  tier TEXT NOT NULL CHECK (tier IN ('TIER1', 'TIER2', 'TIER3', 'BUSINESS')),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  max_balance BIGINT NOT NULL,\n  per_txn_limit BIGINT NOT NULL,\n  daily_withdrawal BIGINT NOT NULL,\n  monthly_withdrawal BIGINT NOT NULL,\n  daily_transfer BIGINT NOT NULL,\n  monthly_transfer BIGINT NOT NULL,\n  otp_threshold BIGINT NOT NULL,\n  approval_threshold BIGINT NOT NULL,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (tier, currency)\n);\n\n-- ---------------------------------------------------------------- maker-checker approvals\n\nCREATE TABLE approval_requests (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  type TEXT NOT NULL,\n  title TEXT NOT NULL,\n  payload JSONB NOT NULL,\n  amount BIGINT,\n  currency TEXT,\n  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'FAILED')),\n  requested_by BIGINT NOT NULL REFERENCES users (id),\n  decided_by BIGINT REFERENCES users (id),\n  decision_note TEXT,\n  result JSONB,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  decided_at TIMESTAMPTZ,\n  CHECK (decided_by IS NULL OR decided_by <> requested_by)\n);\nCREATE INDEX approval_requests_status_idx ON approval_requests (status, created_at);\n", "003_interest_loans.sql": "-- 003_interest_loans.sql\n-- Savings interest sub-ledger (accrued -> approved -> paid) and the lending module.\n\nCREATE TABLE interest_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  period_start DATE NOT NULL,\n  period_end DATE NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'APPROVED', 'PAID', 'CANCELLED')),\n  total_payable BIGINT NOT NULL DEFAULT 0,\n  accounts_count INT NOT NULL DEFAULT 0,\n  created_by BIGINT REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  paid_by BIGINT REFERENCES users (id),\n  notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  approved_at TIMESTAMPTZ,\n  paid_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR created_by IS NULL OR approved_by <> created_by)\n);\n\nCREATE TABLE interest_accruals (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  accrual_date DATE NOT NULL,\n  balance_basis BIGINT NOT NULL,\n  rate_bps INT NOT NULL,\n  accrued_micro BIGINT NOT NULL CHECK (accrued_micro >= 0),\n  status TEXT NOT NULL DEFAULT 'ACCRUED' CHECK (status IN ('ACCRUED', 'APPROVED', 'PAID', 'FORFEITED')),\n  run_id BIGINT REFERENCES interest_runs (id),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (account_id, accrual_date)\n);\nCREATE INDEX interest_accruals_status_idx ON interest_accruals (status, accrual_date);\n\n-- Fractions of a cent that could not yet be paid out are carried forward per account so nothing is ever lost or rounded in the institution's favour.\nCREATE TABLE interest_carry (\n  account_id BIGINT PRIMARY KEY REFERENCES accounts (id),\n  carry_micro BIGINT NOT NULL DEFAULT 0 CHECK (carry_micro >= 0)\n);\n\nCREATE TABLE interest_run_items (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  run_id BIGINT NOT NULL REFERENCES interest_runs (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  accrued_micro BIGINT NOT NULL,\n  payable BIGINT NOT NULL,\n  carry_micro BIGINT NOT NULL,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  UNIQUE (run_id, account_id)\n);\n\n-- ---------------------------------------------------------------- lending\n\nCREATE TABLE loan_products (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  segment TEXT NOT NULL CHECK (segment IN ('PRIVATE', 'CIVIL')),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  monthly_rate_bps INT NOT NULL CHECK (monthly_rate_bps BETWEEN 1 AND 2000),\n  admin_fee_bps INT NOT NULL DEFAULT 0,\n  min_amount BIGINT NOT NULL,\n  max_first_amount BIGINT NOT NULL,\n  first_multiple_x100 INT NOT NULL DEFAULT 100,\n  repeat_multiple_x100 INT NOT NULL DEFAULT 200,\n  min_term_months INT NOT NULL DEFAULT 1,\n  max_term_months INT NOT NULL DEFAULT 12,\n  max_dti_bps INT NOT NULL DEFAULT 4000,\n  legal_dti_cap_bps INT NOT NULL DEFAULT 5000,\n  min_repaid_bps_before_new INT NOT NULL DEFAULT 5000,\n  min_ontime_before_new INT NOT NULL DEFAULT 3,\n  max_active_loans INT NOT NULL DEFAULT 1,\n  late_fee_flat BIGINT NOT NULL DEFAULT 0,\n  required_kyc_tier TEXT NOT NULL DEFAULT 'TIER2',\n  active BOOLEAN NOT NULL DEFAULT TRUE,\n  description TEXT,\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE loan_applications (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  product_id BIGINT NOT NULL REFERENCES loan_products (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  term_months INT NOT NULL CHECK (term_months BETWEEN 1 AND 60),\n  repayment_day INT NOT NULL DEFAULT 28 CHECK (repayment_day BETWEEN 1 AND 28),\n  purpose TEXT NOT NULL,\n  employer TEXT,\n  employment_type TEXT,\n  months_employed INT,\n  net_monthly_income BIGINT NOT NULL,\n  existing_obligations BIGINT NOT NULL DEFAULT 0,\n  guarantor JSONB,\n  document_ids BIGINT[] NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'SUBMITTED' CHECK (status IN (\n    'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'AGREEMENT_ISSUED', 'ACCEPTED', 'DISBURSED', 'CANCELLED', 'EXPIRED'\n  )),\n  assessment JSONB,\n  quote JSONB,\n  reviewer_id BIGINT REFERENCES users (id),\n  reviewed_at TIMESTAMPTZ,\n  review_notes TEXT,\n  decided_by BIGINT REFERENCES users (id),\n  decided_at TIMESTAMPTZ,\n  decision_notes TEXT,\n  approved_amount BIGINT,\n  agreement_document_id BIGINT,\n  accepted_at TIMESTAMPTZ,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX loan_applications_status_idx ON loan_applications (status, submitted_at);\n\nCREATE TABLE loans (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  application_id BIGINT NOT NULL UNIQUE REFERENCES loan_applications (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  product_id BIGINT NOT NULL REFERENCES loan_products (id),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  principal BIGINT NOT NULL CHECK (principal > 0),\n  monthly_rate_bps INT NOT NULL,\n  term_months INT NOT NULL,\n  admin_fee BIGINT NOT NULL DEFAULT 0,\n  instalment BIGINT NOT NULL,\n  repayment_day INT NOT NULL,\n  total_interest BIGINT NOT NULL,\n  apr_bps INT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'CLOSED', 'WRITTEN_OFF')),\n  disbursed_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  disbursed_on DATE NOT NULL DEFAULT current_date,\n  disbursement_entry_id BIGINT REFERENCES journal_entries (id),\n  first_due_date DATE NOT NULL,\n  maturity_date DATE NOT NULL,\n  closed_at TIMESTAMPTZ,\n  principal_outstanding BIGINT NOT NULL,\n  days_past_due INT NOT NULL DEFAULT 0,\n  arrears_bucket TEXT NOT NULL DEFAULT 'CURRENT',\n  provision_amount BIGINT NOT NULL DEFAULT 0,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE\n);\nCREATE INDEX loans_status_idx ON loans (status);\nCREATE INDEX loans_customer_idx ON loans (customer_id);\n\nCREATE TABLE loan_schedule (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  loan_id BIGINT NOT NULL REFERENCES loans (id),\n  no INT NOT NULL,\n  due_date DATE NOT NULL,\n  principal_due BIGINT NOT NULL,\n  interest_due BIGINT NOT NULL,\n  fees_due BIGINT NOT NULL DEFAULT 0,\n  principal_paid BIGINT NOT NULL DEFAULT 0,\n  interest_paid BIGINT NOT NULL DEFAULT 0,\n  fees_paid BIGINT NOT NULL DEFAULT 0,\n  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'DUE', 'PARTIAL', 'PAID', 'OVERDUE', 'CANCELLED')),\n  interest_accrued BOOLEAN NOT NULL DEFAULT FALSE,\n  paid_at TIMESTAMPTZ,\n  paid_on DATE,\n  UNIQUE (loan_id, no)\n);\nCREATE INDEX loan_schedule_due_idx ON loan_schedule (due_date, status);\n\nCREATE TABLE loan_repayments (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  loan_id BIGINT NOT NULL REFERENCES loans (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  principal_part BIGINT NOT NULL,\n  interest_part BIGINT NOT NULL,\n  fees_part BIGINT NOT NULL DEFAULT 0,\n  type TEXT NOT NULL CHECK (type IN ('SCHEDULED', 'PARTIAL', 'EARLY_SETTLEMENT')),\n  source_account_id BIGINT REFERENCES accounts (id),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  created_by BIGINT REFERENCES users (id),\n  paid_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE loan_provision_log (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  as_of DATE NOT NULL,\n  currency TEXT NOT NULL,\n  total_exposure BIGINT NOT NULL,\n  required_provision BIGINT NOT NULL,\n  adjustment BIGINT NOT NULL,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n", "004_cards_docs_notifications.sql": "-- 004_cards_docs_notifications.sql\n-- Card management (issuer-held secrets only), documents and signatures, notifications and the simulated message outbox.\n\nCREATE TABLE cards (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  card_type TEXT NOT NULL CHECK (card_type IN ('PHYSICAL', 'VIRTUAL')),\n  status TEXT NOT NULL DEFAULT 'REQUESTED'\n    CHECK (status IN ('REQUESTED', 'ISSUED', 'ACTIVE', 'FROZEN', 'LOST', 'CLOSED', 'REJECTED')),\n  network_label TEXT NOT NULL DEFAULT 'SIMULATED',\n  issuer_token TEXT,\n  last4 TEXT,\n  expiry_month INT,\n  expiry_year INT,\n  holder_name TEXT NOT NULL,\n  limits JSONB NOT NULL DEFAULT '{}',\n  replaces_card_id BIGINT REFERENCES cards (id),\n  fee_amount BIGINT NOT NULL DEFAULT 0,\n  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  issued_at TIMESTAMPTZ,\n  activated_at TIMESTAMPTZ,\n  frozen_at TIMESTAMPTZ,\n  closed_at TIMESTAMPTZ,\n  decided_by BIGINT REFERENCES users (id),\n  rejection_reason TEXT,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE\n);\nCREATE INDEX cards_customer_idx ON cards (customer_id);\n\nCREATE TABLE card_transactions (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  card_id BIGINT NOT NULL REFERENCES cards (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  kind TEXT NOT NULL CHECK (kind IN ('PURCHASE', 'ATM', 'ONLINE')),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL,\n  merchant TEXT NOT NULL,\n  status TEXT NOT NULL CHECK (status IN ('APPROVED', 'DECLINED')),\n  decline_reason TEXT,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX card_transactions_card_idx ON card_transactions (card_id, created_at DESC);\n\nCREATE TABLE documents (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  kind TEXT NOT NULL,\n  customer_id BIGINT REFERENCES customers (id),\n  related_type TEXT,\n  related_id BIGINT,\n  filename TEXT NOT NULL,\n  mime TEXT NOT NULL,\n  size_bytes INT NOT NULL,\n  sha256 TEXT NOT NULL,\n  storage_path TEXT NOT NULL,\n  iv TEXT NOT NULL,\n  auth_tag TEXT NOT NULL,\n  uploaded_by BIGINT REFERENCES users (id),\n  retention_until DATE,\n  is_simulated BOOLEAN NOT NULL DEFAULT FALSE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX documents_customer_idx ON documents (customer_id);\nCREATE INDEX documents_related_idx ON documents (related_type, related_id);\n\nCREATE TABLE signatures (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  document_id BIGINT REFERENCES documents (id),\n  subject_type TEXT NOT NULL,\n  subject_id BIGINT NOT NULL,\n  signer_user_id BIGINT NOT NULL REFERENCES users (id),\n  method TEXT NOT NULL,\n  typed_name TEXT,\n  doc_sha256 TEXT,\n  ip TEXT,\n  user_agent TEXT,\n  signed_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE notifications (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT NOT NULL REFERENCES users (id),\n  category TEXT NOT NULL,\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  data JSONB NOT NULL DEFAULT '{}',\n  read_at TIMESTAMPTZ,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);\n\nCREATE TABLE outbox_messages (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT REFERENCES users (id),\n  channel TEXT NOT NULL CHECK (channel IN ('SMS', 'EMAIL')),\n  to_address TEXT NOT NULL,\n  subject TEXT,\n  body TEXT NOT NULL,\n  kind TEXT NOT NULL DEFAULT 'NOTICE',\n  status TEXT NOT NULL DEFAULT 'SIMULATED' CHECK (status IN ('SIMULATED', 'SENT', 'FAILED')),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX outbox_user_idx ON outbox_messages (user_id, created_at DESC);\n", "005_compliance_audit_system.sql": "-- 005_compliance_audit_system.sql\n-- Tamper-evident audit trail, suspicious-activity alerts, reconciliation, system settings and end-of-day runs.\n\nCREATE TABLE audit_logs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  ts TIMESTAMPTZ NOT NULL DEFAULT now(),\n  actor_user_id BIGINT,\n  actor_label TEXT,\n  actor_role TEXT,\n  action TEXT NOT NULL,\n  entity_type TEXT,\n  entity_id TEXT,\n  summary TEXT,\n  before JSONB,\n  after JSONB,\n  ip TEXT,\n  user_agent TEXT,\n  request_id TEXT,\n  prev_hash TEXT NOT NULL,\n  hash TEXT NOT NULL\n);\nCREATE INDEX audit_logs_ts_idx ON audit_logs (ts DESC);\nCREATE INDEX audit_logs_entity_idx ON audit_logs (entity_type, entity_id);\nCREATE INDEX audit_logs_actor_idx ON audit_logs (actor_user_id);\n\nCREATE TRIGGER audit_logs_append_only BEFORE UPDATE OR DELETE ON audit_logs\n  FOR EACH ROW EXECUTE FUNCTION forbid_mutation();\nCREATE TRIGGER audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs\n  FOR EACH STATEMENT EXECUTE FUNCTION forbid_mutation();\n\nCREATE TABLE suspicious_alerts (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  rule_code TEXT NOT NULL,\n  severity TEXT NOT NULL CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH')),\n  customer_id BIGINT REFERENCES customers (id),\n  account_id BIGINT REFERENCES accounts (id),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  details JSONB NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'UNDER_REVIEW', 'CLEARED', 'ESCALATED')),\n  reviewed_by BIGINT REFERENCES users (id),\n  reviewed_at TIMESTAMPTZ,\n  review_notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX suspicious_alerts_status_idx ON suspicious_alerts (status, created_at DESC);\n\nCREATE TABLE channel_statement_lines (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  channel TEXT NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  value_date DATE NOT NULL,\n  direction TEXT NOT NULL CHECK (direction IN ('CREDIT', 'DEBIT')),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  reference TEXT NOT NULL,\n  description TEXT,\n  status TEXT NOT NULL DEFAULT 'UNMATCHED' CHECK (status IN ('UNMATCHED', 'MATCHED', 'EXCEPTION')),\n  matched_entry_id BIGINT REFERENCES journal_entries (id),\n  matched_by BIGINT REFERENCES users (id),\n  matched_at TIMESTAMPTZ,\n  note TEXT,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX channel_lines_status_idx ON channel_statement_lines (status, value_date);\n\nCREATE TABLE reconciliation_records (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  currency TEXT NOT NULL,\n  period_start DATE NOT NULL,\n  period_end DATE NOT NULL,\n  ledger_balance BIGINT NOT NULL,\n  statement_balance BIGINT NOT NULL,\n  difference BIGINT NOT NULL,\n  unmatched_lines INT NOT NULL DEFAULT 0,\n  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'RECONCILED')),\n  prepared_by BIGINT REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  approved_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR prepared_by IS NULL OR approved_by <> prepared_by)\n);\n\nCREATE TABLE system_settings (\n  key TEXT PRIMARY KEY,\n  value JSONB NOT NULL,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE eod_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  business_date DATE NOT NULL UNIQUE,\n  status TEXT NOT NULL DEFAULT 'COMPLETED' CHECK (status IN ('COMPLETED', 'FAILED')),\n  summary JSONB NOT NULL DEFAULT '{}',\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ\n);\n", "006_interest_methods.sql": "-- Savings products can calculate interest in more than one way. The existing column held only DAILY_BALANCE or NONE; it now also\n-- supports MINIMUM_BALANCE (interest on the lowest closing balance held in the calendar month), and the day-count basis is limited\n-- to the two conventions in real use. Snapshots of each day's closing balance are kept for the minimum-balance method, in their own\n-- table so they never appear as zero-value accruals in interest runs.\nALTER TABLE savings_products DROP CONSTRAINT IF EXISTS savings_products_interest_method_check;\nALTER TABLE savings_products ADD CONSTRAINT savings_products_interest_method_check CHECK (interest_method IN ('DAILY_BALANCE', 'MINIMUM_BALANCE', 'NONE'));\nALTER TABLE savings_products ADD CONSTRAINT savings_products_day_count_check CHECK (day_count IN (360, 365));\n\nCREATE TABLE interest_balance_snapshots (\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  snapshot_date DATE NOT NULL,\n  balance BIGINT NOT NULL CHECK (balance >= 0),\n  PRIMARY KEY (account_id, snapshot_date)\n);\n", "007_backups.sql": "-- A record of every backup attempt: when, by whom, how big, whether it was proven restorable. The files themselves are encrypted on disk.\nCREATE TABLE backup_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ,\n  status TEXT NOT NULL DEFAULT 'RUNNING' CHECK (status IN ('RUNNING', 'OK', 'FAILED')),\n  trigger TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (trigger IN ('SCHEDULED', 'MANUAL')),\n  triggered_by BIGINT REFERENCES users (id),\n  file_name TEXT,\n  size_bytes BIGINT,\n  sha256 TEXT,\n  summary JSONB,\n  verified_at TIMESTAMPTZ,\n  verified_ok BOOLEAN,\n  error TEXT,\n  pruned_at TIMESTAMPTZ\n);\nCREATE INDEX backup_runs_started_idx ON backup_runs (started_at DESC);\n", "008_online_runtime.sql": "-- Runtime support for running online (serverless or long-lived): documents in the database, shared rate limits,\n-- a real message queue and a log of scheduled jobs.\n\n-- Encrypted documents live in Postgres by default so they are covered by every database backup and need no writable disk.\n-- documents.storage_path is 'db' for these rows; rows written by earlier versions still point at a file.\nCREATE TABLE document_blobs (\n  document_id BIGINT PRIMARY KEY REFERENCES documents (id),\n  data BYTEA NOT NULL\n);\n\n-- Serverless instances do not share memory, so request-rate counters live here.\nCREATE TABLE rate_limits (\n  key TEXT PRIMARY KEY,\n  hits INT NOT NULL,\n  reset_at TIMESTAMPTZ NOT NULL\n);\nCREATE INDEX rate_limits_reset_idx ON rate_limits (reset_at);\n\n-- Real providers fail sometimes. Messages are queued inside the business transaction and delivered after it commits; failures are retried.\nALTER TABLE outbox_messages DROP CONSTRAINT outbox_messages_status_check;\nALTER TABLE outbox_messages ADD CONSTRAINT outbox_messages_status_check CHECK (status IN ('SIMULATED', 'QUEUED', 'SENT', 'FAILED'));\nALTER TABLE outbox_messages\n  ADD COLUMN attempts INT NOT NULL DEFAULT 0,\n  ADD COLUMN last_error TEXT,\n  ADD COLUMN sent_at TIMESTAMPTZ,\n  ADD COLUMN provider TEXT;\nCREATE INDEX outbox_pending_idx ON outbox_messages (status, created_at) WHERE status IN ('QUEUED', 'FAILED');\n\n-- Scheduled work (end of day, message retries, housekeeping). The health page and the go-live checks read this.\nCREATE TABLE job_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  job TEXT NOT NULL,\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ,\n  ok BOOLEAN,\n  detail JSONB,\n  error TEXT\n);\nCREATE INDEX job_runs_job_idx ON job_runs (job, started_at DESC);\n", "009_modes_and_security.sql": "-- The three modes of an installation, authenticator-app sign-in for staff, and bank statement imports.\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Mode. SIMULATION is demo data only. SETUP is online with real records but customer money locked. PRODUCTION handles real money.\n-- A mode only ever moves forward, SETUP to PRODUCTION, and only once a GO_LIVE request has been approved by a second person.\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Every installation before this release ran in simulation (the old build could not run in any other mode and never wrote the mode down).\n-- One that already has people in it keeps that identity. A database with no people has not been set up yet and stays that way.\nINSERT INTO system_settings (key, value)\nSELECT 'system.mode', to_jsonb('SIMULATION'::text)\n WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key = 'system.mode') AND EXISTS (SELECT 1 FROM users);\n\nCREATE FUNCTION protect_system_mode() RETURNS trigger AS $$\nDECLARE\n  old_mode TEXT;\n  new_mode TEXT;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.key = 'system.mode' THEN\n      RAISE EXCEPTION 'The system mode cannot be deleted' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF NEW.key <> 'system.mode' THEN\n    RETURN NEW;\n  END IF;\n  new_mode := NEW.value #>> '{}';\n  IF new_mode IS NULL OR new_mode NOT IN ('SIMULATION', 'SETUP', 'PRODUCTION') THEN\n    RAISE EXCEPTION 'Unknown system mode %', new_mode USING ERRCODE = 'integrity_constraint_violation';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF new_mode = 'PRODUCTION' THEN\n      RAISE EXCEPTION 'A new installation cannot start in PRODUCTION mode' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n    RETURN NEW;\n  END IF;\n  old_mode := OLD.value #>> '{}';\n  IF old_mode = new_mode THEN\n    RETURN NEW;\n  END IF;\n  IF old_mode = 'SETUP' AND new_mode = 'PRODUCTION' THEN\n    IF EXISTS (\n      SELECT 1 FROM approval_requests\n       WHERE type = 'GO_LIVE' AND status = 'APPROVED' AND decided_by IS NOT NULL AND decided_by <> requested_by\n    ) THEN\n      RETURN NEW;\n    END IF;\n    RAISE EXCEPTION 'Going live needs an approved GO_LIVE request that a second person decided' USING ERRCODE = 'integrity_constraint_violation';\n  END IF;\n  RAISE EXCEPTION 'The system mode cannot change from % to %', old_mode, new_mode USING ERRCODE = 'integrity_constraint_violation';\nEND;\n$$ LANGUAGE plpgsql;\n\nCREATE TRIGGER system_mode_one_way BEFORE INSERT OR UPDATE OR DELETE ON system_settings\n  FOR EACH ROW EXECUTE FUNCTION protect_system_mode();\nCREATE TRIGGER system_settings_no_truncate BEFORE TRUNCATE ON system_settings\n  FOR EACH STATEMENT EXECUTE FUNCTION forbid_mutation();\n\n-- In SETUP mode no entry may touch a customer's account or the account that holds customers' safeguarded funds.\nCREATE FUNCTION enforce_setup_money_lock() RETURNS trigger AS $$\nDECLARE\n  current_mode TEXT;\n  customer_money BOOLEAN;\nBEGIN\n  SELECT value #>> '{}' INTO current_mode FROM system_settings WHERE key = 'system.mode';\n  IF current_mode = 'SETUP' THEN\n    SELECT (kind = 'CUSTOMER' OR code LIKE '1010-%') INTO customer_money FROM ledger_accounts WHERE id = NEW.ledger_account_id;\n    IF customer_money THEN\n      RAISE EXCEPTION 'MONEY_LOCKED: customer money cannot move while the system is in SETUP mode' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;\n\nCREATE TRIGGER ledger_lines_setup_lock BEFORE INSERT ON ledger_lines\n  FOR EACH ROW EXECUTE FUNCTION enforce_setup_money_lock();\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Authenticator-app second factor (RFC 6238) for staff, with single-use recovery codes. Secrets are encrypted by the application.\n-- ---------------------------------------------------------------------------------------------------------------------------------\nCREATE TABLE staff_totp (\n  user_id BIGINT PRIMARY KEY REFERENCES users (id),\n  secret_enc TEXT,\n  pending_secret_enc TEXT,\n  confirmed_at TIMESTAMPTZ,\n  last_step BIGINT NOT NULL DEFAULT 0,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  CHECK (secret_enc IS NOT NULL OR pending_secret_enc IS NOT NULL)\n);\n\nCREATE TABLE staff_recovery_codes (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT NOT NULL REFERENCES users (id),\n  code_hash TEXT NOT NULL,\n  used_at TIMESTAMPTZ,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX staff_recovery_user_idx ON staff_recovery_codes (user_id) WHERE used_at IS NULL;\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Bank statement imports: the finance team uploads the safeguarding bank's statement and reconciliation matches it to the ledger.\n-- ---------------------------------------------------------------------------------------------------------------------------------\nCREATE TABLE statement_imports (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  file_name TEXT NOT NULL,\n  file_sha256 TEXT NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  channel TEXT NOT NULL,\n  rows_total INT NOT NULL,\n  rows_new INT NOT NULL,\n  rows_duplicate INT NOT NULL,\n  rows_matched INT NOT NULL DEFAULT 0,\n  imported_by BIGINT REFERENCES users (id),\n  imported_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nALTER TABLE channel_statement_lines\n  ADD COLUMN import_id BIGINT REFERENCES statement_imports (id),\n  ADD COLUMN line_hash TEXT;\nCREATE UNIQUE INDEX channel_lines_hash_uq ON channel_statement_lines (line_hash) WHERE line_hash IS NOT NULL;\n" };
+`, "002_operations.sql": "-- 002_operations.sql\n-- Holds, deposits, withdrawals, transfers, charges, limits and the generic maker-checker approval queue.\n\nCREATE TABLE balance_holds (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  reason TEXT NOT NULL,\n  reference TEXT,\n  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'RELEASED', 'CAPTURED')),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  released_at TIMESTAMPTZ\n);\nCREATE INDEX balance_holds_active_idx ON balance_holds (account_id) WHERE status = 'ACTIVE';\n\nCREATE TABLE deposits (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  channel TEXT NOT NULL CHECK (channel IN ('CASH_OFFICE', 'BANK_TRANSFER', 'MOBILE_MONEY', 'PARTNER_BANK', 'OTHER')),\n  channel_reference TEXT,\n  payer_name TEXT,\n  proof_document_id BIGINT,\n  status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION'\n    CHECK (status IN ('PENDING_VERIFICATION', 'VERIFIED', 'POSTED', 'REJECTED', 'CANCELLED')),\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  receiving_officer_id BIGINT REFERENCES users (id),\n  verified_by BIGINT REFERENCES users (id),\n  verified_at TIMESTAMPTZ,\n  verification_notes TEXT,\n  approved_by BIGINT REFERENCES users (id),\n  approved_at TIMESTAMPTZ,\n  rejection_reason TEXT,\n  channel_confirmed BOOLEAN NOT NULL DEFAULT FALSE,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  posted_at TIMESTAMPTZ,\n  CHECK (verified_by IS NULL OR verified_by <> initiated_by),\n  CHECK (approved_by IS NULL OR approved_by <> initiated_by),\n  CHECK (approved_by IS NULL OR verified_by IS NULL OR approved_by <> verified_by)\n);\nCREATE INDEX deposits_status_idx ON deposits (status, submitted_at);\nCREATE INDEX deposits_account_idx ON deposits (account_id);\n\nCREATE TABLE withdrawals (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  fee_amount BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount >= 0),\n  levy_amount BIGINT NOT NULL DEFAULT 0 CHECK (levy_amount >= 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  method TEXT NOT NULL CHECK (method IN ('CASH_OFFICE', 'BANK_TRANSFER', 'MOBILE_MONEY')),\n  destination JSONB NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL'\n    CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'PAID', 'REJECTED', 'CANCELLED', 'FAILED')),\n  hold_id BIGINT REFERENCES balance_holds (id),\n  authorised_with TEXT NOT NULL DEFAULT 'PIN',\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  approved_at TIMESTAMPTZ,\n  processed_by BIGINT REFERENCES users (id),\n  processed_at TIMESTAMPTZ,\n  rejection_reason TEXT,\n  customer_ack JSONB,\n  officer_ack JSONB,\n  channel_reference TEXT,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  paid_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR approved_by <> initiated_by),\n  CHECK (processed_by IS NULL OR processed_by <> initiated_by)\n);\nCREATE INDEX withdrawals_status_idx ON withdrawals (status, requested_at);\nCREATE INDEX withdrawals_account_idx ON withdrawals (account_id);\n\nCREATE TABLE transfers (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  from_account_id BIGINT NOT NULL REFERENCES accounts (id),\n  to_account_id BIGINT NOT NULL REFERENCES accounts (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  fee_amount BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount >= 0),\n  levy_amount BIGINT NOT NULL DEFAULT 0 CHECK (levy_amount >= 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  narrative TEXT,\n  status TEXT NOT NULL DEFAULT 'POSTED' CHECK (status IN ('POSTED', 'FAILED', 'REVERSED')),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  initiated_by BIGINT NOT NULL REFERENCES users (id),\n  authorised_with TEXT NOT NULL DEFAULT 'PIN',\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  business_date DATE NOT NULL DEFAULT current_date,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  CHECK (from_account_id <> to_account_id)\n);\nCREATE INDEX transfers_from_idx ON transfers (from_account_id, created_at DESC);\nCREATE INDEX transfers_to_idx ON transfers (to_account_id, created_at DESC);\n\n-- ---------------------------------------------------------------- charges, levies, limits\n\nCREATE TABLE fee_schedule (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL,\n  name TEXT NOT NULL,\n  applies_to TEXT NOT NULL CHECK (applies_to IN (\n    'TRANSFER', 'WITHDRAWAL', 'DEPOSIT', 'BALANCE_ENQUIRY', 'CARD_ISSUE', 'CARD_REPLACE',\n    'ACCOUNT_MONTHLY', 'STATEMENT', 'LOAN_PROCESSING', 'LOAN_LATE', 'EARLY_CLOSURE'\n  )),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  calc TEXT NOT NULL CHECK (calc IN ('FLAT', 'PERCENT')),\n  flat_amount BIGINT NOT NULL DEFAULT 0 CHECK (flat_amount >= 0),\n  percent_bps INT NOT NULL DEFAULT 0 CHECK (percent_bps >= 0),\n  min_amount BIGINT NOT NULL DEFAULT 0,\n  max_amount BIGINT,\n  free_per_month INT NOT NULL DEFAULT 0,\n  exempt_amount_up_to BIGINT NOT NULL DEFAULT 0,\n  exempt_balance_up_to BIGINT NOT NULL DEFAULT 0,\n  income_ledger_code TEXT NOT NULL DEFAULT '4200',\n  active BOOLEAN NOT NULL DEFAULT TRUE,\n  basis_note TEXT,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (code, currency)\n);\n\nCREATE TABLE levies (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL,\n  name TEXT NOT NULL,\n  applies_to TEXT[] NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  percent_bps INT NOT NULL DEFAULT 0 CHECK (percent_bps >= 0),\n  cap_amount BIGINT,\n  exempt_amount_up_to BIGINT NOT NULL DEFAULT 0,\n  enabled BOOLEAN NOT NULL DEFAULT FALSE,\n  payable_ledger_code TEXT NOT NULL DEFAULT '2300',\n  basis_note TEXT,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (code, currency)\n);\n\nCREATE TABLE limit_policies (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  tier TEXT NOT NULL CHECK (tier IN ('TIER1', 'TIER2', 'TIER3', 'BUSINESS')),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  max_balance BIGINT NOT NULL,\n  per_txn_limit BIGINT NOT NULL,\n  daily_withdrawal BIGINT NOT NULL,\n  monthly_withdrawal BIGINT NOT NULL,\n  daily_transfer BIGINT NOT NULL,\n  monthly_transfer BIGINT NOT NULL,\n  otp_threshold BIGINT NOT NULL,\n  approval_threshold BIGINT NOT NULL,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (tier, currency)\n);\n\n-- ---------------------------------------------------------------- maker-checker approvals\n\nCREATE TABLE approval_requests (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  type TEXT NOT NULL,\n  title TEXT NOT NULL,\n  payload JSONB NOT NULL,\n  amount BIGINT,\n  currency TEXT,\n  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'FAILED')),\n  requested_by BIGINT NOT NULL REFERENCES users (id),\n  decided_by BIGINT REFERENCES users (id),\n  decision_note TEXT,\n  result JSONB,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  decided_at TIMESTAMPTZ,\n  CHECK (decided_by IS NULL OR decided_by <> requested_by)\n);\nCREATE INDEX approval_requests_status_idx ON approval_requests (status, created_at);\n", "003_interest_loans.sql": "-- 003_interest_loans.sql\n-- Savings interest sub-ledger (accrued -> approved -> paid) and the lending module.\n\nCREATE TABLE interest_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  period_start DATE NOT NULL,\n  period_end DATE NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'APPROVED', 'PAID', 'CANCELLED')),\n  total_payable BIGINT NOT NULL DEFAULT 0,\n  accounts_count INT NOT NULL DEFAULT 0,\n  created_by BIGINT REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  paid_by BIGINT REFERENCES users (id),\n  notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  approved_at TIMESTAMPTZ,\n  paid_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR created_by IS NULL OR approved_by <> created_by)\n);\n\nCREATE TABLE interest_accruals (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  accrual_date DATE NOT NULL,\n  balance_basis BIGINT NOT NULL,\n  rate_bps INT NOT NULL,\n  accrued_micro BIGINT NOT NULL CHECK (accrued_micro >= 0),\n  status TEXT NOT NULL DEFAULT 'ACCRUED' CHECK (status IN ('ACCRUED', 'APPROVED', 'PAID', 'FORFEITED')),\n  run_id BIGINT REFERENCES interest_runs (id),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  UNIQUE (account_id, accrual_date)\n);\nCREATE INDEX interest_accruals_status_idx ON interest_accruals (status, accrual_date);\n\n-- Fractions of a cent that could not yet be paid out are carried forward per account so nothing is ever lost or rounded in the institution's favour.\nCREATE TABLE interest_carry (\n  account_id BIGINT PRIMARY KEY REFERENCES accounts (id),\n  carry_micro BIGINT NOT NULL DEFAULT 0 CHECK (carry_micro >= 0)\n);\n\nCREATE TABLE interest_run_items (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  run_id BIGINT NOT NULL REFERENCES interest_runs (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  accrued_micro BIGINT NOT NULL,\n  payable BIGINT NOT NULL,\n  carry_micro BIGINT NOT NULL,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  UNIQUE (run_id, account_id)\n);\n\n-- ---------------------------------------------------------------- lending\n\nCREATE TABLE loan_products (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  code TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  segment TEXT NOT NULL CHECK (segment IN ('PRIVATE', 'CIVIL')),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  monthly_rate_bps INT NOT NULL CHECK (monthly_rate_bps BETWEEN 1 AND 2000),\n  admin_fee_bps INT NOT NULL DEFAULT 0,\n  min_amount BIGINT NOT NULL,\n  max_first_amount BIGINT NOT NULL,\n  first_multiple_x100 INT NOT NULL DEFAULT 100,\n  repeat_multiple_x100 INT NOT NULL DEFAULT 200,\n  min_term_months INT NOT NULL DEFAULT 1,\n  max_term_months INT NOT NULL DEFAULT 12,\n  max_dti_bps INT NOT NULL DEFAULT 4000,\n  legal_dti_cap_bps INT NOT NULL DEFAULT 5000,\n  min_repaid_bps_before_new INT NOT NULL DEFAULT 5000,\n  min_ontime_before_new INT NOT NULL DEFAULT 3,\n  max_active_loans INT NOT NULL DEFAULT 1,\n  late_fee_flat BIGINT NOT NULL DEFAULT 0,\n  required_kyc_tier TEXT NOT NULL DEFAULT 'TIER2',\n  active BOOLEAN NOT NULL DEFAULT TRUE,\n  description TEXT,\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE loan_applications (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  product_id BIGINT NOT NULL REFERENCES loan_products (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  term_months INT NOT NULL CHECK (term_months BETWEEN 1 AND 60),\n  repayment_day INT NOT NULL DEFAULT 28 CHECK (repayment_day BETWEEN 1 AND 28),\n  purpose TEXT NOT NULL,\n  employer TEXT,\n  employment_type TEXT,\n  months_employed INT,\n  net_monthly_income BIGINT NOT NULL,\n  existing_obligations BIGINT NOT NULL DEFAULT 0,\n  guarantor JSONB,\n  document_ids BIGINT[] NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'SUBMITTED' CHECK (status IN (\n    'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'AGREEMENT_ISSUED', 'ACCEPTED', 'DISBURSED', 'CANCELLED', 'EXPIRED'\n  )),\n  assessment JSONB,\n  quote JSONB,\n  reviewer_id BIGINT REFERENCES users (id),\n  reviewed_at TIMESTAMPTZ,\n  review_notes TEXT,\n  decided_by BIGINT REFERENCES users (id),\n  decided_at TIMESTAMPTZ,\n  decision_notes TEXT,\n  approved_amount BIGINT,\n  agreement_document_id BIGINT,\n  accepted_at TIMESTAMPTZ,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  submitted_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX loan_applications_status_idx ON loan_applications (status, submitted_at);\n\nCREATE TABLE loans (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  application_id BIGINT NOT NULL UNIQUE REFERENCES loan_applications (id),\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  product_id BIGINT NOT NULL REFERENCES loan_products (id),\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  principal BIGINT NOT NULL CHECK (principal > 0),\n  monthly_rate_bps INT NOT NULL,\n  term_months INT NOT NULL,\n  admin_fee BIGINT NOT NULL DEFAULT 0,\n  instalment BIGINT NOT NULL,\n  repayment_day INT NOT NULL,\n  total_interest BIGINT NOT NULL,\n  apr_bps INT NOT NULL,\n  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'CLOSED', 'WRITTEN_OFF')),\n  disbursed_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  disbursed_on DATE NOT NULL DEFAULT current_date,\n  disbursement_entry_id BIGINT REFERENCES journal_entries (id),\n  first_due_date DATE NOT NULL,\n  maturity_date DATE NOT NULL,\n  closed_at TIMESTAMPTZ,\n  principal_outstanding BIGINT NOT NULL,\n  days_past_due INT NOT NULL DEFAULT 0,\n  arrears_bucket TEXT NOT NULL DEFAULT 'CURRENT',\n  provision_amount BIGINT NOT NULL DEFAULT 0,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE\n);\nCREATE INDEX loans_status_idx ON loans (status);\nCREATE INDEX loans_customer_idx ON loans (customer_id);\n\nCREATE TABLE loan_schedule (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  loan_id BIGINT NOT NULL REFERENCES loans (id),\n  no INT NOT NULL,\n  due_date DATE NOT NULL,\n  principal_due BIGINT NOT NULL,\n  interest_due BIGINT NOT NULL,\n  fees_due BIGINT NOT NULL DEFAULT 0,\n  principal_paid BIGINT NOT NULL DEFAULT 0,\n  interest_paid BIGINT NOT NULL DEFAULT 0,\n  fees_paid BIGINT NOT NULL DEFAULT 0,\n  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'DUE', 'PARTIAL', 'PAID', 'OVERDUE', 'CANCELLED')),\n  interest_accrued BOOLEAN NOT NULL DEFAULT FALSE,\n  paid_at TIMESTAMPTZ,\n  paid_on DATE,\n  UNIQUE (loan_id, no)\n);\nCREATE INDEX loan_schedule_due_idx ON loan_schedule (due_date, status);\n\nCREATE TABLE loan_repayments (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  loan_id BIGINT NOT NULL REFERENCES loans (id),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  principal_part BIGINT NOT NULL,\n  interest_part BIGINT NOT NULL,\n  fees_part BIGINT NOT NULL DEFAULT 0,\n  type TEXT NOT NULL CHECK (type IN ('SCHEDULED', 'PARTIAL', 'EARLY_SETTLEMENT')),\n  source_account_id BIGINT REFERENCES accounts (id),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  created_by BIGINT REFERENCES users (id),\n  paid_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE loan_provision_log (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  as_of DATE NOT NULL,\n  currency TEXT NOT NULL,\n  total_exposure BIGINT NOT NULL,\n  required_provision BIGINT NOT NULL,\n  adjustment BIGINT NOT NULL,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n", "004_cards_docs_notifications.sql": "-- 004_cards_docs_notifications.sql\n-- Card management (issuer-held secrets only), documents and signatures, notifications and the simulated message outbox.\n\nCREATE TABLE cards (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  customer_id BIGINT NOT NULL REFERENCES customers (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  card_type TEXT NOT NULL CHECK (card_type IN ('PHYSICAL', 'VIRTUAL')),\n  status TEXT NOT NULL DEFAULT 'REQUESTED'\n    CHECK (status IN ('REQUESTED', 'ISSUED', 'ACTIVE', 'FROZEN', 'LOST', 'CLOSED', 'REJECTED')),\n  network_label TEXT NOT NULL DEFAULT 'SIMULATED',\n  issuer_token TEXT,\n  last4 TEXT,\n  expiry_month INT,\n  expiry_year INT,\n  holder_name TEXT NOT NULL,\n  limits JSONB NOT NULL DEFAULT '{}',\n  replaces_card_id BIGINT REFERENCES cards (id),\n  fee_amount BIGINT NOT NULL DEFAULT 0,\n  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  issued_at TIMESTAMPTZ,\n  activated_at TIMESTAMPTZ,\n  frozen_at TIMESTAMPTZ,\n  closed_at TIMESTAMPTZ,\n  decided_by BIGINT REFERENCES users (id),\n  rejection_reason TEXT,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE\n);\nCREATE INDEX cards_customer_idx ON cards (customer_id);\n\nCREATE TABLE card_transactions (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  card_id BIGINT NOT NULL REFERENCES cards (id),\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  kind TEXT NOT NULL CHECK (kind IN ('PURCHASE', 'ATM', 'ONLINE')),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  currency TEXT NOT NULL,\n  merchant TEXT NOT NULL,\n  status TEXT NOT NULL CHECK (status IN ('APPROVED', 'DECLINED')),\n  decline_reason TEXT,\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX card_transactions_card_idx ON card_transactions (card_id, created_at DESC);\n\nCREATE TABLE documents (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  kind TEXT NOT NULL,\n  customer_id BIGINT REFERENCES customers (id),\n  related_type TEXT,\n  related_id BIGINT,\n  filename TEXT NOT NULL,\n  mime TEXT NOT NULL,\n  size_bytes INT NOT NULL,\n  sha256 TEXT NOT NULL,\n  storage_path TEXT NOT NULL,\n  iv TEXT NOT NULL,\n  auth_tag TEXT NOT NULL,\n  uploaded_by BIGINT REFERENCES users (id),\n  retention_until DATE,\n  is_simulated BOOLEAN NOT NULL DEFAULT FALSE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX documents_customer_idx ON documents (customer_id);\nCREATE INDEX documents_related_idx ON documents (related_type, related_id);\n\nCREATE TABLE signatures (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  document_id BIGINT REFERENCES documents (id),\n  subject_type TEXT NOT NULL,\n  subject_id BIGINT NOT NULL,\n  signer_user_id BIGINT NOT NULL REFERENCES users (id),\n  method TEXT NOT NULL,\n  typed_name TEXT,\n  doc_sha256 TEXT,\n  ip TEXT,\n  user_agent TEXT,\n  signed_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE notifications (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT NOT NULL REFERENCES users (id),\n  category TEXT NOT NULL,\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  data JSONB NOT NULL DEFAULT '{}',\n  read_at TIMESTAMPTZ,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);\n\nCREATE TABLE outbox_messages (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT REFERENCES users (id),\n  channel TEXT NOT NULL CHECK (channel IN ('SMS', 'EMAIL')),\n  to_address TEXT NOT NULL,\n  subject TEXT,\n  body TEXT NOT NULL,\n  kind TEXT NOT NULL DEFAULT 'NOTICE',\n  status TEXT NOT NULL DEFAULT 'SIMULATED' CHECK (status IN ('SIMULATED', 'SENT', 'FAILED')),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX outbox_user_idx ON outbox_messages (user_id, created_at DESC);\n", "005_compliance_audit_system.sql": "-- 005_compliance_audit_system.sql\n-- Tamper-evident audit trail, suspicious-activity alerts, reconciliation, system settings and end-of-day runs.\n\nCREATE TABLE audit_logs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  ts TIMESTAMPTZ NOT NULL DEFAULT now(),\n  actor_user_id BIGINT,\n  actor_label TEXT,\n  actor_role TEXT,\n  action TEXT NOT NULL,\n  entity_type TEXT,\n  entity_id TEXT,\n  summary TEXT,\n  before JSONB,\n  after JSONB,\n  ip TEXT,\n  user_agent TEXT,\n  request_id TEXT,\n  prev_hash TEXT NOT NULL,\n  hash TEXT NOT NULL\n);\nCREATE INDEX audit_logs_ts_idx ON audit_logs (ts DESC);\nCREATE INDEX audit_logs_entity_idx ON audit_logs (entity_type, entity_id);\nCREATE INDEX audit_logs_actor_idx ON audit_logs (actor_user_id);\n\nCREATE TRIGGER audit_logs_append_only BEFORE UPDATE OR DELETE ON audit_logs\n  FOR EACH ROW EXECUTE FUNCTION forbid_mutation();\nCREATE TRIGGER audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs\n  FOR EACH STATEMENT EXECUTE FUNCTION forbid_mutation();\n\nCREATE TABLE suspicious_alerts (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  rule_code TEXT NOT NULL,\n  severity TEXT NOT NULL CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH')),\n  customer_id BIGINT REFERENCES customers (id),\n  account_id BIGINT REFERENCES accounts (id),\n  journal_entry_id BIGINT REFERENCES journal_entries (id),\n  details JSONB NOT NULL DEFAULT '{}',\n  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'UNDER_REVIEW', 'CLEARED', 'ESCALATED')),\n  reviewed_by BIGINT REFERENCES users (id),\n  reviewed_at TIMESTAMPTZ,\n  review_notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX suspicious_alerts_status_idx ON suspicious_alerts (status, created_at DESC);\n\nCREATE TABLE channel_statement_lines (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  channel TEXT NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  value_date DATE NOT NULL,\n  direction TEXT NOT NULL CHECK (direction IN ('CREDIT', 'DEBIT')),\n  amount BIGINT NOT NULL CHECK (amount > 0),\n  reference TEXT NOT NULL,\n  description TEXT,\n  status TEXT NOT NULL DEFAULT 'UNMATCHED' CHECK (status IN ('UNMATCHED', 'MATCHED', 'EXCEPTION')),\n  matched_entry_id BIGINT REFERENCES journal_entries (id),\n  matched_by BIGINT REFERENCES users (id),\n  matched_at TIMESTAMPTZ,\n  note TEXT,\n  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX channel_lines_status_idx ON channel_statement_lines (status, value_date);\n\nCREATE TABLE reconciliation_records (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  reference TEXT NOT NULL UNIQUE,\n  currency TEXT NOT NULL,\n  period_start DATE NOT NULL,\n  period_end DATE NOT NULL,\n  ledger_balance BIGINT NOT NULL,\n  statement_balance BIGINT NOT NULL,\n  difference BIGINT NOT NULL,\n  unmatched_lines INT NOT NULL DEFAULT 0,\n  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'RECONCILED')),\n  prepared_by BIGINT REFERENCES users (id),\n  approved_by BIGINT REFERENCES users (id),\n  notes TEXT,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  approved_at TIMESTAMPTZ,\n  CHECK (approved_by IS NULL OR prepared_by IS NULL OR approved_by <> prepared_by)\n);\n\nCREATE TABLE system_settings (\n  key TEXT PRIMARY KEY,\n  value JSONB NOT NULL,\n  updated_by BIGINT REFERENCES users (id),\n  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE eod_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  business_date DATE NOT NULL UNIQUE,\n  status TEXT NOT NULL DEFAULT 'COMPLETED' CHECK (status IN ('COMPLETED', 'FAILED')),\n  summary JSONB NOT NULL DEFAULT '{}',\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ\n);\n", "006_interest_methods.sql": "-- Savings products can calculate interest in more than one way. The existing column held only DAILY_BALANCE or NONE; it now also\n-- supports MINIMUM_BALANCE (interest on the lowest closing balance held in the calendar month), and the day-count basis is limited\n-- to the two conventions in real use. Snapshots of each day's closing balance are kept for the minimum-balance method, in their own\n-- table so they never appear as zero-value accruals in interest runs.\nALTER TABLE savings_products DROP CONSTRAINT IF EXISTS savings_products_interest_method_check;\nALTER TABLE savings_products ADD CONSTRAINT savings_products_interest_method_check CHECK (interest_method IN ('DAILY_BALANCE', 'MINIMUM_BALANCE', 'NONE'));\nALTER TABLE savings_products ADD CONSTRAINT savings_products_day_count_check CHECK (day_count IN (360, 365));\n\nCREATE TABLE interest_balance_snapshots (\n  account_id BIGINT NOT NULL REFERENCES accounts (id),\n  snapshot_date DATE NOT NULL,\n  balance BIGINT NOT NULL CHECK (balance >= 0),\n  PRIMARY KEY (account_id, snapshot_date)\n);\n", "007_backups.sql": "-- A record of every backup attempt: when, by whom, how big, whether it was proven restorable. The files themselves are encrypted on disk.\nCREATE TABLE backup_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ,\n  status TEXT NOT NULL DEFAULT 'RUNNING' CHECK (status IN ('RUNNING', 'OK', 'FAILED')),\n  trigger TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (trigger IN ('SCHEDULED', 'MANUAL')),\n  triggered_by BIGINT REFERENCES users (id),\n  file_name TEXT,\n  size_bytes BIGINT,\n  sha256 TEXT,\n  summary JSONB,\n  verified_at TIMESTAMPTZ,\n  verified_ok BOOLEAN,\n  error TEXT,\n  pruned_at TIMESTAMPTZ\n);\nCREATE INDEX backup_runs_started_idx ON backup_runs (started_at DESC);\n", "008_online_runtime.sql": "-- Runtime support for running online (serverless or long-lived): documents in the database, shared rate limits,\n-- a real message queue and a log of scheduled jobs.\n\n-- Encrypted documents live in Postgres by default so they are covered by every database backup and need no writable disk.\n-- documents.storage_path is 'db' for these rows; rows written by earlier versions still point at a file.\nCREATE TABLE document_blobs (\n  document_id BIGINT PRIMARY KEY REFERENCES documents (id),\n  data BYTEA NOT NULL\n);\n\n-- Serverless instances do not share memory, so request-rate counters live here.\nCREATE TABLE rate_limits (\n  key TEXT PRIMARY KEY,\n  hits INT NOT NULL,\n  reset_at TIMESTAMPTZ NOT NULL\n);\nCREATE INDEX rate_limits_reset_idx ON rate_limits (reset_at);\n\n-- Real providers fail sometimes. Messages are queued inside the business transaction and delivered after it commits; failures are retried.\nALTER TABLE outbox_messages DROP CONSTRAINT outbox_messages_status_check;\nALTER TABLE outbox_messages ADD CONSTRAINT outbox_messages_status_check CHECK (status IN ('SIMULATED', 'QUEUED', 'SENT', 'FAILED'));\nALTER TABLE outbox_messages\n  ADD COLUMN attempts INT NOT NULL DEFAULT 0,\n  ADD COLUMN last_error TEXT,\n  ADD COLUMN sent_at TIMESTAMPTZ,\n  ADD COLUMN provider TEXT;\nCREATE INDEX outbox_pending_idx ON outbox_messages (status, created_at) WHERE status IN ('QUEUED', 'FAILED');\n\n-- Scheduled work (end of day, message retries, housekeeping). The health page and the go-live checks read this.\nCREATE TABLE job_runs (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  job TEXT NOT NULL,\n  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  finished_at TIMESTAMPTZ,\n  ok BOOLEAN,\n  detail JSONB,\n  error TEXT\n);\nCREATE INDEX job_runs_job_idx ON job_runs (job, started_at DESC);\n", "009_modes_and_security.sql": "-- The three modes of an installation, authenticator-app sign-in for staff, and bank statement imports.\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Mode. SIMULATION is demo data only. SETUP is online with real records but customer money locked. PRODUCTION handles real money.\n-- A mode only ever moves forward, SETUP to PRODUCTION, and only once a GO_LIVE request has been approved by a second person.\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Every installation before this release ran in simulation (the old build could not run in any other mode and never wrote the mode down).\n-- One that already has people in it keeps that identity. A database with no people has not been set up yet and stays that way.\nINSERT INTO system_settings (key, value)\nSELECT 'system.mode', to_jsonb('SIMULATION'::text)\n WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE key = 'system.mode') AND EXISTS (SELECT 1 FROM users);\n\nCREATE FUNCTION protect_system_mode() RETURNS trigger AS $$\nDECLARE\n  old_mode TEXT;\n  new_mode TEXT;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.key = 'system.mode' THEN\n      RAISE EXCEPTION 'The system mode cannot be deleted' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF NEW.key <> 'system.mode' THEN\n    RETURN NEW;\n  END IF;\n  new_mode := NEW.value #>> '{}';\n  IF new_mode IS NULL OR new_mode NOT IN ('SIMULATION', 'SETUP', 'PRODUCTION') THEN\n    RAISE EXCEPTION 'Unknown system mode %', new_mode USING ERRCODE = 'integrity_constraint_violation';\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF new_mode = 'PRODUCTION' THEN\n      RAISE EXCEPTION 'A new installation cannot start in PRODUCTION mode' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n    RETURN NEW;\n  END IF;\n  old_mode := OLD.value #>> '{}';\n  IF old_mode = new_mode THEN\n    RETURN NEW;\n  END IF;\n  IF old_mode = 'SETUP' AND new_mode = 'PRODUCTION' THEN\n    IF EXISTS (\n      SELECT 1 FROM approval_requests\n       WHERE type = 'GO_LIVE' AND status = 'APPROVED' AND decided_by IS NOT NULL AND decided_by <> requested_by\n    ) THEN\n      RETURN NEW;\n    END IF;\n    RAISE EXCEPTION 'Going live needs an approved GO_LIVE request that a second person decided' USING ERRCODE = 'integrity_constraint_violation';\n  END IF;\n  RAISE EXCEPTION 'The system mode cannot change from % to %', old_mode, new_mode USING ERRCODE = 'integrity_constraint_violation';\nEND;\n$$ LANGUAGE plpgsql;\n\nCREATE TRIGGER system_mode_one_way BEFORE INSERT OR UPDATE OR DELETE ON system_settings\n  FOR EACH ROW EXECUTE FUNCTION protect_system_mode();\nCREATE TRIGGER system_settings_no_truncate BEFORE TRUNCATE ON system_settings\n  FOR EACH STATEMENT EXECUTE FUNCTION forbid_mutation();\n\n-- In SETUP mode no entry may touch a customer's account or the account that holds customers' safeguarded funds.\nCREATE FUNCTION enforce_setup_money_lock() RETURNS trigger AS $$\nDECLARE\n  current_mode TEXT;\n  customer_money BOOLEAN;\nBEGIN\n  SELECT value #>> '{}' INTO current_mode FROM system_settings WHERE key = 'system.mode';\n  IF current_mode = 'SETUP' THEN\n    SELECT (kind = 'CUSTOMER' OR code LIKE '1010-%') INTO customer_money FROM ledger_accounts WHERE id = NEW.ledger_account_id;\n    IF customer_money THEN\n      RAISE EXCEPTION 'MONEY_LOCKED: customer money cannot move while the system is in SETUP mode' USING ERRCODE = 'integrity_constraint_violation';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;\n\nCREATE TRIGGER ledger_lines_setup_lock BEFORE INSERT ON ledger_lines\n  FOR EACH ROW EXECUTE FUNCTION enforce_setup_money_lock();\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Authenticator-app second factor (RFC 6238) for staff, with single-use recovery codes. Secrets are encrypted by the application.\n-- ---------------------------------------------------------------------------------------------------------------------------------\nCREATE TABLE staff_totp (\n  user_id BIGINT PRIMARY KEY REFERENCES users (id),\n  secret_enc TEXT,\n  pending_secret_enc TEXT,\n  confirmed_at TIMESTAMPTZ,\n  last_step BIGINT NOT NULL DEFAULT 0,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\n  CHECK (secret_enc IS NOT NULL OR pending_secret_enc IS NOT NULL)\n);\n\nCREATE TABLE staff_recovery_codes (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  user_id BIGINT NOT NULL REFERENCES users (id),\n  code_hash TEXT NOT NULL,\n  used_at TIMESTAMPTZ,\n  created_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE INDEX staff_recovery_user_idx ON staff_recovery_codes (user_id) WHERE used_at IS NULL;\n\n-- ---------------------------------------------------------------------------------------------------------------------------------\n-- Bank statement imports: the finance team uploads the safeguarding bank's statement and reconciliation matches it to the ledger.\n-- ---------------------------------------------------------------------------------------------------------------------------------\nCREATE TABLE statement_imports (\n  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  file_name TEXT NOT NULL,\n  file_sha256 TEXT NOT NULL,\n  currency TEXT NOT NULL CHECK (currency IN ('USD', 'ZWG')),\n  channel TEXT NOT NULL,\n  rows_total INT NOT NULL,\n  rows_new INT NOT NULL,\n  rows_duplicate INT NOT NULL,\n  rows_matched INT NOT NULL DEFAULT 0,\n  imported_by BIGINT REFERENCES users (id),\n  imported_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nALTER TABLE channel_statement_lines\n  ADD COLUMN import_id BIGINT REFERENCES statement_imports (id),\n  ADD COLUMN line_hash TEXT;\nCREATE UNIQUE INDEX channel_lines_hash_uq ON channel_statement_lines (line_hash) WHERE line_hash IS NOT NULL;\n", "010_qr_cards.sql": "-- 010_qr_cards.sql\n-- Tatmaq QR cards: Tatmaq's own closed-loop cards. A card is identified by a public code (printed on the card and held in its QR) and the\n-- customer's PIN authorises each payment. Merchants are customers whom staff have allowed to accept card payments.\n\nALTER TABLE cards\n  ADD COLUMN public_code TEXT,\n  ADD COLUMN printed_at TIMESTAMPTZ,\n  ADD COLUMN printed_by BIGINT REFERENCES users (id),\n  ADD COLUMN print_count INT NOT NULL DEFAULT 0;\nCREATE UNIQUE INDEX cards_public_code_idx ON cards (public_code) WHERE public_code IS NOT NULL;\n\nALTER TABLE customers\n  ADD COLUMN merchant_enabled BOOLEAN NOT NULL DEFAULT FALSE,\n  ADD COLUMN merchant_enabled_at TIMESTAMPTZ,\n  ADD COLUMN merchant_enabled_by BIGINT REFERENCES users (id);\n\n-- A QR card payment is a transfer from the cardholder to the merchant, so it counts toward the same limits and appears in the same places.\nALTER TABLE transfers\n  ADD COLUMN channel TEXT NOT NULL DEFAULT 'APP' CHECK (channel IN ('APP', 'QR_CARD')),\n  ADD COLUMN card_id BIGINT REFERENCES cards (id);\n\nALTER TABLE card_transactions\n  ADD COLUMN acceptor_customer_id BIGINT REFERENCES customers (id),\n  ADD COLUMN transfer_id BIGINT REFERENCES transfers (id);\n" };
   }
 });
 
@@ -64232,7 +64258,10 @@ var init_legal = __esm({
       {
         heading: "9. Cards",
         paragraphs: [
-          "Cards are issued through an authorised card partner. Tatmaq does not store your full card number, security code or card PIN. You can freeze or unfreeze a card, set limits and report it lost in the app. Report a lost or stolen card at once; you are not responsible for payments made after you report it."
+          "A Tatmaq card is Tatmaq's own QR card. It is not a Visa or Mastercard card, and it has no card number, chip or magnetic stripe. It works only at Tatmaq merchants and Tatmaq branches.",
+          "Your card has a code printed on it and held in its QR. The code identifies the card. Your PIN authorises each payment, so keep it secret: Tatmaq will never ask you for it, and you should never tell it to anyone.",
+          "Each card payment is limited to an amount Tatmaq sets for your verification level, and each card has a daily limit that you can change in the app within the limits on your account. A payment is taken from the account linked to the card at once, and we send you a message for every payment.",
+          "You can freeze or unfreeze a card, set its daily limit and report it lost or stolen in the app. Report a lost or stolen card at once; you are not responsible for payments made after you report it. A card reported lost is blocked for good and can be replaced for the fee shown in Rates and charges."
         ]
       },
       {
@@ -64284,7 +64313,7 @@ var init_legal = __esm({
       {
         heading: "3. Who sees it",
         paragraphs: [
-          "Only staff who need it for their work, and each time they open your documents it is recorded. We share information with our partner bank, payment channels, card issuer and SMS or email providers only as needed to provide the service, and with regulators, tax and law-enforcement authorities when the law requires. We do not sell your information."
+          "Only staff who need it for their work, and each time they open your documents it is recorded. We share information with our partner bank, payment channels and SMS or email providers only as needed to provide the service. A merchant you pay with your card sees your first name, the first letter of your surname and the amount, and with regulators, tax and law-enforcement authorities when the law requires. We do not sell your information."
         ]
       },
       {
@@ -64362,6 +64391,7 @@ async function gateStatus(db) {
   const admins = staff.filter((s) => s.super_admin);
   const withoutTotp = staff.filter((s) => !s.totp);
   const backup = await one(db, `SELECT started_at FROM backup_runs WHERE status = 'OK' AND verified_ok AND started_at > now() - interval '48 hours' ORDER BY id DESC LIMIT 1`);
+  const cardpayOn = await getSetting(db, "cardpay.enabled");
   const daily = await one(db, `SELECT started_at FROM job_runs WHERE job = 'daily' AND ok AND started_at > now() - interval '36 hours' ORDER BY id DESC LIMIT 1`);
   const exposure = await exposureReport(db);
   const interestProducts = depositTaking ? [] : await query(db, `SELECT name FROM savings_products WHERE active AND annual_rate_bps > 0 AND interest_method <> 'NONE' ORDER BY name`);
@@ -64468,9 +64498,9 @@ async function gateStatus(db) {
       key: "cards",
       group: "OPERATIONS",
       required: false,
-      done: status.cards.available,
-      label: "Card issuer connected",
-      detail: status.cards.available ? status.cards.name : "Not connected. Cards stay off until an authorised issuer is connected."
+      done: cardpayOn,
+      label: "QR card payments reviewed and switched on",
+      detail: cardpayOn ? "Switched on: customers can pay approved merchants with their Tatmaq QR card." : "Switched off: customers can have Tatmaq QR cards but cannot pay with them. Switch payments on under Cards once counsel has confirmed the product fits Tatmaq's licence."
     },
     {
       key: "admins",
@@ -108619,17 +108649,18 @@ function renderCardApplication(d) {
     ], { labelWidth: 190 });
     section(doc, "Card requested");
     kv(doc, [
-      ["Card type", d.cardType === "VIRTUAL" ? "Virtual debit card (online payments)" : "Physical debit card (chip and contactless where supported)"],
+      ["Card type", d.cardType === "VIRTUAL" ? "Virtual Tatmaq QR card (shown in the app)" : "Physical Tatmaq QR card (printed by Tatmaq)"],
       ["Name on card", d.holderName],
       ["Issue fee disclosed before you applied", d.feeAmount > 0 ? `${money(d.feeAmount, d.currency)}, charged to the account above` : "Free"],
       ...d.replaces ? [["Replaces card", d.replaces]] : []
     ], { labelWidth: 190 });
     section(doc, "How cards work");
     const points = [
-      "Your card is issued by an authorised card partner. The card number, expiry code and PIN are produced and held by that partner. Tatmaq stores only the last four digits and the expiry month and year.",
+      "Your card is Tatmaq's own QR card. It is not a Visa or Mastercard card and has no card number, chip or magnetic stripe. It has a code, printed on it and held in its QR, and it works only at Tatmaq merchants and branches.",
+      "Your Tatmaq PIN authorises every payment. Keep it secret: Tatmaq never asks for it.",
       "The card spends only what is available in the linked account. You can freeze and unfreeze it, set spending limits and report it lost at any time in the app.",
       "Report a lost or stolen card immediately. Replacement fees, if any, are shown before you confirm.",
-      "Use of the card is subject to Tatmaq's customer terms and conditions and to the card partner's conditions."
+      "Use of the card is subject to Tatmaq's customer terms and conditions."
     ];
     points.forEach((t, i) => {
       doc.fillColor(INK).font("Helvetica").fontSize(9.5).text(`${i + 1}. ${t}`, 50, doc.y, { width: 495 });
@@ -108680,11 +108711,82 @@ function renderLoanStatement(d) {
     doc.fillColor(MUTED).font("Helvetica").fontSize(8.5).text("Interest is charged on the reducing balance only and can never exceed the amount borrowed. You may settle early and pay interest only up to the day you settle.", 50, doc.y, { width: 495 });
   });
 }
-var INK, BRAND, GOLD, MUTED, RULE, SHADE, fmtDate, money;
+function fitLine(measure2, text, maxWidth, size, floor2) {
+  let s = size;
+  while (s > floor2 && measure2(text, s) > maxWidth) s = Math.max(floor2, s - 0.25);
+  if (measure2(text, s) <= maxWidth) return { size: s, text };
+  let t = text;
+  while (t.length > 1 && measure2(`${t.trimEnd()}\u2026`, s) > maxWidth) t = t.slice(0, -1);
+  return { size: s, text: `${t.trimEnd()}\u2026` };
+}
+function renderQrCard(d) {
+  const W = 242.65;
+  const H = 153.07;
+  const NAVY = "#0C213F";
+  const doc = new PDFDocument({ size: [W, H], margin: 0, info: { Title: `Tatmaq QR card ${d.reference}`, Author: "Tatmaq", Subject: d.reference } });
+  const chunks = [];
+  doc.on("data", (c) => chunks.push(c));
+  const done = new Promise((resolve3) => doc.on("end", () => resolve3(Buffer.concat(chunks))));
+  const spaced = d.code.replace(/(.{4})(?=.)/g, "$1 ");
+  const valid = `${String(d.expiryMonth).padStart(2, "0")}/${String(d.expiryYear).slice(-2)}`;
+  const mark = () => {
+    if (!d.simulated) return;
+    doc.save().rotate(-24, { origin: [W / 2, H / 2] }).fillColor("#DC2626").fillOpacity(0.16).font("Helvetica-Bold").fontSize(26).text("SIMULATED", 0, H / 2 - 14, { width: W, align: "center", lineBreak: false }).restore();
+    doc.fillOpacity(1);
+  };
+  doc.rect(0, 0, W, H).fill(NAVY);
+  doc.roundedRect(5, 5, W - 10, H - 10, 6).lineWidth(0.8).strokeColor(GOLD).stroke();
+  doc.rect(15, 14, 22, 22).fill(BRAND);
+  doc.fillColor("#FFFFFF").font("Times-Bold").fontSize(15).text("T", 22.5, 17.5, { lineBreak: false });
+  doc.rect(19, 32, 14, 1).fill(GOLD);
+  doc.fillColor("#FFFFFF").font("Times-Bold").fontSize(14).text("TATMAQ", 43, 15, { lineBreak: false, characterSpacing: 1.4 });
+  doc.fillColor(GOLD).font("Helvetica-Bold").fontSize(5.5).text("BANK LIMITED", 43, 31, { lineBreak: false, characterSpacing: 1.8 });
+  doc.fillColor(GOLD).font("Helvetica-Bold").fontSize(6.5).text("QR CARD", W - 74, 19, { width: 60, align: "right", lineBreak: false, characterSpacing: 2 });
+  const qr = import_qrcode2.default.create(d.address, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  const box = 80;
+  const unit = box / (n + 8);
+  const quiet = 4 * unit;
+  doc.roundedRect(15, 48, box, box, 3).fill("#FFFFFF");
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) doc.rect(15 + quiet + c * unit, 48 + quiet + r * unit, unit + 0.15, unit + 0.15).fill("#000000");
+  const textX = 15 + box + 12;
+  const label = (text, y2) => doc.fillColor("#9AA7BB").font("Helvetica").fontSize(5.2).text(text, textX, y2, { lineBreak: false, characterSpacing: 1 });
+  label("CARD CODE", 54);
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(11.5).text(spaced, textX, 62, { lineBreak: false, characterSpacing: 1 });
+  label("VALID THRU", 84);
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(11).text(valid, textX, 92, { lineBreak: false });
+  label("CARD HOLDER", 110);
+  const name2 = fitLine((t, size) => doc.font("Times-Bold").fontSize(size).widthOfString(t), d.holderName.toUpperCase(), W - textX - 14, 10.5, 6.5);
+  doc.fillColor("#FFFFFF").font("Times-Bold").fontSize(name2.size).text(name2.text, textX, 118 + (10.5 - name2.size) * 0.4, { lineBreak: false });
+  doc.fillColor(GOLD).font("Helvetica").fontSize(5.2).text("Scan at a Tatmaq QR merchant. Your PIN is required.", 15, H - 17, { width: W - 30, lineBreak: false, characterSpacing: 0.3 });
+  mark();
+  doc.addPage({ size: [W, H], margin: 0 });
+  doc.rect(0, 0, W, H).fill("#F8F5EE");
+  doc.roundedRect(5, 5, W - 10, H - 10, 6).lineWidth(0.8).strokeColor(GOLD).stroke();
+  doc.fillColor(NAVY).font("Times-Bold").fontSize(10).text("TATMAQ BANK LIMITED", 16, 15, { lineBreak: false, characterSpacing: 1.2 });
+  doc.rect(16, 29, 40, 1).fill(GOLD);
+  const body = [
+    ["This card is issued by Tatmaq Bank Limited. It works only at Tatmaq QR merchants and Tatmaq branches.", false],
+    ["It is not a Visa or Mastercard card and has no card number, chip or magnetic stripe.", false],
+    ["Every payment needs your Tatmaq PIN. Never tell your PIN to anyone.", true],
+    ["Lost, stolen or found? Freeze the card in the Tatmaq app, or return it to any Tatmaq branch.", false]
+  ];
+  let y = 38;
+  for (const [text, bold] of body) {
+    doc.fillColor(NAVY).font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(6.4).text(text, 16, y, { width: W - 32 });
+    y = doc.y + 4;
+  }
+  doc.fillColor("#5A6B85").font("Helvetica").fontSize(5.6).text(`${d.address.replace(/\/c\/.*$/, "")}   |   ${d.reference}`, 16, H - 21, { width: W - 32, lineBreak: false });
+  mark();
+  doc.end();
+  return done;
+}
+var import_qrcode2, INK, BRAND, GOLD, MUTED, RULE, SHADE, fmtDate, money;
 var init_pdf = __esm({
   "server/src/services/pdf.ts"() {
     "use strict";
     init_pdfkit_node();
+    import_qrcode2 = __toESM(require_lib6(), 1);
     init_pdfFonts();
     init_money();
     INK = "#0D1A2D";
@@ -108699,7 +108801,7 @@ var init_pdf = __esm({
 });
 
 // server/src/services/documents.ts
-import crypto14 from "node:crypto";
+import crypto15 from "node:crypto";
 import fs8 from "node:fs";
 import path5 from "node:path";
 function sniff(buf) {
@@ -108715,7 +108817,7 @@ async function storeDocument(tx, input2) {
   if (!mime && !input2.generated) throw badRequest("Upload a PDF, PNG or JPEG file", "BAD_FILE_TYPE");
   const enc = encryptBuffer(input2.data);
   const onDisk = config.storage.driver === "disk";
-  const storageName = onDisk ? `${crypto14.randomUUID()}.bin` : "db";
+  const storageName = onDisk ? `${crypto15.randomUUID()}.bin` : "db";
   if (onDisk) {
     fs8.mkdirSync(config.uploadDir, { recursive: true });
     fs8.writeFileSync(path5.join(config.uploadDir, storageName), enc.data, { mode: 384 });
@@ -109186,7 +109288,8 @@ var init_customers = __esm({
       createdAt: c.created_at,
       approvedAt: c.approved_at,
       simulated: c.is_simulated,
-      riskRating: c.risk_rating
+      riskRating: c.risk_rating,
+      merchant: !!c.merchant_enabled
     });
   }
 });
@@ -109275,7 +109378,7 @@ async function seedChargesAndLimits(db) {
       { code: "WD_CASH", name: "Cash withdrawal fee", applies_to: "WITHDRAWAL", calc: "PERCENT", percent_bps: 100, free_per_month: 2, exempt_amount_up_to: m(500), income: "4210", basis_note: "Policy model: 2 free withdrawals a month, then 1%. RBZ ceiling is 2% (Feb 2026 MPS)." },
       { code: "TRF_INTERNAL", name: "Member transfer fee", applies_to: "TRANSFER", calc: "FLAT", flat_amount: 0, exempt_amount_up_to: m(500), income: "4210", basis_note: "Transfers between Tatmaq accounts are free by default." },
       { code: "ACCT_MONTHLY", name: "Monthly account fee", applies_to: "ACCOUNT_MONTHLY", calc: "FLAT", flat_amount: 0, exempt_balance_up_to: m(1e4), income: "4200", basis_note: "Policy model: no monthly account fee. RBZ already bans it on balances up to US$100." },
-      { code: "CARD_ISSUE_PHYSICAL", name: "Physical card issue fee", applies_to: "CARD_ISSUE", calc: "FLAT", flat_amount: m(300), income: "4220", basis_note: "At cost only (RBZ 2026 directive). Confirm unit cost with the issuer." },
+      { code: "CARD_ISSUE_PHYSICAL", name: "Physical card issue fee", applies_to: "CARD_ISSUE", calc: "FLAT", flat_amount: m(300), income: "4220", basis_note: "At cost only (RBZ 2026 directive). Confirm the unit cost of producing a card." },
       { code: "CARD_ISSUE_VIRTUAL", name: "Virtual card issue fee", applies_to: "CARD_ISSUE", calc: "FLAT", flat_amount: 0, income: "4220", basis_note: "Virtual cards are free by default." },
       { code: "CARD_REPLACE", name: "Card replacement fee", applies_to: "CARD_REPLACE", calc: "FLAT", flat_amount: m(300), income: "4220", basis_note: "At cost only (RBZ 2026 directive)." },
       { code: "STATEMENT_PAPER", name: "Paper statement", applies_to: "STATEMENT", calc: "FLAT", flat_amount: m(100), income: "4200", active: false, basis_note: "Digital statements are always free." },
@@ -133091,7 +133194,7 @@ init_pool();
 
 // server/src/http/middleware.ts
 init_config();
-import crypto13 from "node:crypto";
+import crypto14 from "node:crypto";
 
 // server/src/http/cookies.ts
 init_config();
@@ -133107,7 +133210,7 @@ init_auth();
 var SAFE = /* @__PURE__ */ new Set(["GET", "HEAD", "OPTIONS"]);
 var DAY = 864e5;
 var requestContext = (req, res, next) => {
-  const requestId = crypto13.randomUUID();
+  const requestId = crypto14.randomUUID();
   let deviceId = req.cookies?.[config.session.deviceCookieName];
   if (!deviceId || !/^[\w-]{16,64}$/.test(deviceId)) {
     deviceId = randomToken(16);
@@ -134643,6 +134746,8 @@ init_safeguarding();
 init_notifications();
 init_settings();
 init_forms();
+init_cardcode();
+init_pdf();
 var view4 = (c) => ({
   id: c.id,
   reference: c.reference,
@@ -134663,8 +134768,15 @@ var view4 = (c) => ({
   activatedAt: c.activated_at,
   simulated: c.is_simulated,
   customerName: c.full_name ?? null,
-  rejectionReason: c.rejection_reason
+  rejectionReason: c.rejection_reason,
+  publicCode: c.public_code ?? null,
+  printedAt: c.printed_at ?? null,
+  printCount: c.print_count ?? 0
 });
+var staffView = (c) => {
+  const { publicCode: _omit, ...rest } = c;
+  return rest;
+};
 var SELECT4 = `SELECT c.*, a.account_number, a.currency, cu.full_name FROM cards c JOIN accounts a ON a.id = c.account_id JOIN customers cu ON cu.id = c.customer_id`;
 async function listCards(db, f = {}) {
   const params = [];
@@ -134686,7 +134798,7 @@ async function ownCard(db, actor, id) {
 }
 async function requestCard(input2, actor, ctx, replacesCardId) {
   if (!actor.customerId) throw forbidden("Only customers can request cards");
-  if (!await adapters.cards.available(pool)) throw new AppError(501, "CARDS_UNAVAILABLE", "Cards are not available yet. They open once an authorised card issuer is connected.");
+  if (!await adapters.cards.available(pool)) throw new AppError(501, "CARDS_UNAVAILABLE", "Cards are not available.");
   await assertOwnsAccount(pool, actor.customerId, input2.accountId);
   return withTx(async (tx) => {
     const customer = await one(tx, "SELECT * FROM customers WHERE id = $1", [actor.customerId]);
@@ -134721,7 +134833,9 @@ async function issueCardInTx(tx, cardId, actor, activate) {
   const card = await one(tx, `${SELECT4} WHERE c.id = $1 FOR UPDATE OF c`, [cardId]);
   if (!card || !["REQUESTED"].includes(card.status)) throw conflict("This card request cannot be issued", "BAD_STATE");
   const issued = await adapters.cards.issue(tx, { holderName: card.holder_name, type: card.card_type, currency: card.currency });
-  if (card.fee_amount > 0) {
+  const prelaunch = await getMode(tx) === "SETUP";
+  if (prelaunch && card.fee_amount > 0) await query(tx, "UPDATE cards SET fee_amount = 0 WHERE id = $1", [cardId]);
+  if (card.fee_amount > 0 && !prelaunch) {
     const acc = (await lockAccounts(tx, [card.account_id])).get(card.account_id);
     if (acc.available < card.fee_amount) throw conflict(`The account needs ${card.fee_amount / 100} ${acc.currency} available to pay the card fee`, "INSUFFICIENT_FUNDS");
     const lines = [debit(acc.ledgerAccountId, card.fee_amount, "Card fee"), credit(await sys(tx, "4220", acc.currency), card.fee_amount, "Card fee")];
@@ -134729,8 +134843,9 @@ async function issueCardInTx(tx, cardId, actor, activate) {
   }
   await query(
     tx,
-    `UPDATE cards SET status = $2, issuer_token = $3, last4 = $4, expiry_month = $5, expiry_year = $6, issued_at = now(), activated_at = CASE WHEN $7 THEN now() ELSE NULL END, decided_by = $8 WHERE id = $1`,
-    [cardId, activate ? "ACTIVE" : "ISSUED", issued.token, issued.last4, issued.expiryMonth, issued.expiryYear, activate, actor.userId]
+    `UPDATE cards SET status = $2, issuer_token = $3, last4 = $4, expiry_month = $5, expiry_year = $6, issued_at = now(), activated_at = CASE WHEN $7 THEN now() ELSE NULL END, decided_by = $8,
+            public_code = $9, network_label = CASE WHEN $9::text IS NULL THEN network_label ELSE 'TATMAQ_QR' END WHERE id = $1`,
+    [cardId, activate ? "ACTIVE" : "ISSUED", issued.token, issued.last4, issued.expiryMonth, issued.expiryYear, activate, actor.userId, issued.publicCode ?? null]
   );
   const customer = await one(tx, "SELECT user_id FROM customers WHERE id = $1", [card.customer_id]);
   await notify(tx, {
@@ -134752,6 +134867,18 @@ async function approveCard(cardId, actor, ctx) {
     await audit(tx, { actor, ctx, action: "CARD_APPROVED", entityType: "card", entityId: cardId, summary: `Card ${card.reference} approved and issued` });
   });
 }
+async function printCard(cardId, origin, actor, ctx) {
+  return withTx(async (tx) => {
+    const c = await one(tx, `${SELECT4} WHERE c.id = $1 FOR UPDATE OF c`, [cardId]);
+    if (!c) throw notFound("Card not found");
+    if (c.card_type !== "PHYSICAL") throw conflict("Only physical cards are printed", "NOT_PHYSICAL");
+    if (!c.public_code || !["ISSUED", "ACTIVE", "FROZEN"].includes(c.status)) throw conflict("This card cannot be printed in its current state", "BAD_STATE");
+    const buffer = await renderQrCard({ holderName: c.holder_name, code: c.public_code, expiryMonth: c.expiry_month, expiryYear: c.expiry_year, reference: c.reference, address: cardAddress(origin, c.public_code), simulated: c.is_simulated });
+    await query(tx, "UPDATE cards SET printed_at = now(), printed_by = $2, print_count = print_count + 1 WHERE id = $1", [cardId, actor.userId]);
+    await audit(tx, { actor, ctx, action: "CARD_PRINTED", entityType: "card", entityId: cardId, summary: `Card ${c.reference} printed (copy ${c.print_count + 1})` });
+    return { filename: `tatmaq-card-${c.reference}.pdf`, buffer, mime: "application/pdf" };
+  });
+}
 async function rejectCard(cardId, reason, actor, ctx) {
   return withTx(async (tx) => {
     const card = await one(tx, "SELECT * FROM cards WHERE id = $1 FOR UPDATE", [cardId]);
@@ -134767,7 +134894,7 @@ async function activateCard(cardId, input2, actor, ctx) {
   return withTx(async (tx) => {
     const c = await ownCard(tx, actor, cardId);
     if (c.status !== "ISSUED") throw conflict("This card is not waiting for activation", "BAD_STATE");
-    if (c.last4 !== input2.last4) throw unprocessable("Those are not the last four digits on your card", "BAD_CARD_DETAILS");
+    if (String(c.last4).toUpperCase() !== input2.last4.trim().toUpperCase()) throw unprocessable("Those are not the last four characters of the code on your card", "BAD_CARD_DETAILS");
     await query(tx, `UPDATE cards SET status = 'ACTIVE', activated_at = now() WHERE id = $1`, [cardId]);
     await adapters.cards.setStatus(tx, c.issuer_token, "ACTIVE");
     await audit(tx, { actor, ctx, action: "CARD_ACTIVATED", entityType: "card", entityId: cardId, summary: `Card ${c.reference} activated` });
@@ -134866,6 +134993,225 @@ async function simulateCardAuthorisation(input2, actor) {
     await notify(tx, { userId: customer.user_id, category: "CARD", title: "Card transaction", body: `${input2.amount / 100} ${acc.currency} at ${input2.merchant} on card ending ${card.last4}.`, sms: true });
     await screenTransaction(tx, { kind: "CARD", customerId: card.customer_id, accountId: card.account_id, amount: input2.amount, currency: acc.currency, journalEntryId: posted.id });
     return { approved: true, reference: posted.reference };
+  });
+}
+
+// server/src/services/qrpay.ts
+init_pool();
+init_errors();
+init_cardcode();
+init_money();
+init_ids();
+init_audit();
+init_accounts();
+init_auth();
+init_ledger();
+init_notifications();
+init_settings();
+var SELECT_CARD = `SELECT c.*, a.account_number, a.currency, a.status AS account_status, cu.full_name, cu.user_id, cu.status AS customer_status, cu.kyc_tier, cu.type AS customer_type
+                       FROM cards c JOIN accounts a ON a.id = c.account_id JOIN customers cu ON cu.id = c.customer_id`;
+var maskName = (full) => {
+  const parts2 = String(full).trim().split(/\s+/);
+  return parts2.length < 2 ? parts2[0] : `${parts2[0]} ${parts2[parts2.length - 1][0].toUpperCase()}.`;
+};
+async function cardPaymentsEnabled(db) {
+  return await isSimulation(db) || await getSetting(db, "cardpay.enabled");
+}
+async function cardPaymentsOpen(db) {
+  const mode = await getMode(db);
+  return mode !== "SETUP" && mode !== "UNINITIALISED" && await cardPaymentsEnabled(db);
+}
+async function assertCardPaymentsOpen(db) {
+  await assertMoneyOpen(db);
+  if (!await cardPaymentsEnabled(db)) throw new AppError(403, "CARD_PAYMENTS_OFF", "QR card payments have not been switched on yet.");
+}
+async function assertMerchant(db, actor) {
+  if (!actor.customerId) throw forbidden("Only customers can accept card payments", "NOT_A_MERCHANT");
+  const c = await one(db, "SELECT * FROM customers WHERE id = $1", [actor.customerId]);
+  if (!c?.merchant_enabled || c.status !== "ACTIVE") throw forbidden("Your account is not set up to accept card payments. Please ask Tatmaq.", "NOT_A_MERCHANT");
+  return c;
+}
+var unexpired = (c) => c.expiry_month != null && c.expiry_year != null && Date.UTC(c.expiry_year, c.expiry_month, 1) > Date.now();
+var usable = (c) => c.status === "ACTIVE" && c.customer_status === "ACTIVE" && unexpired(c) && c.account_status === "ACTIVE";
+async function qrLimitsFor(db, customer, currency2) {
+  const policy = await getLimitPolicy(db, limitTierFor(customer), currency2);
+  return { perPayment: Math.max(0, Math.min(policy.perTxn, policy.otpThreshold - 1)), dailyDefault: Math.min(policy.dailyTransfer, policy.otpThreshold * 2) };
+}
+async function withQrLimits(db, customerId, cards) {
+  const customer = await one(db, "SELECT kyc_tier, type FROM customers WHERE id = $1", [customerId]);
+  const out = [];
+  for (const c of cards) out.push({ ...c, qrLimits: customer ? await qrLimitsFor(db, customer, c.currency) : null });
+  return out;
+}
+async function lookupCard(codeInput, actor) {
+  await assertCardPaymentsOpen(pool);
+  await assertMerchant(pool, actor);
+  const generic = notFound("That card was not recognised or cannot be used.", "CARD_NOT_USABLE");
+  const code2 = parseCardCode(codeInput);
+  if (!code2) throw generic;
+  const c = await one(pool, `${SELECT_CARD} WHERE c.public_code = $1`, [code2]);
+  if (!c || !usable(c)) throw generic;
+  return { code: code2, holder: maskName(c.full_name), currency: c.currency, last4: c.last4 };
+}
+async function recordDecline(db, card, merchant, amount, reason) {
+  await query(
+    db,
+    `INSERT INTO card_transactions (card_id, account_id, kind, amount, currency, merchant, status, decline_reason, is_simulated, acceptor_customer_id)
+     VALUES ($1,$2,'PURCHASE',$3,$4,$5,'DECLINED',$6,$7,$8)`,
+    [card.id, card.account_id, amount, card.currency, merchant.full_name, reason, await isSimulation(db), merchant.id]
+  );
+}
+async function acceptPayment(input2, actor, ctx) {
+  await assertCardPaymentsOpen(pool);
+  const merchant = await assertMerchant(pool, actor);
+  if (!Number.isSafeInteger(input2.amount) || input2.amount <= 0) throw unprocessable("Enter an amount greater than zero", "BAD_AMOUNT");
+  const code2 = parseCardCode(input2.code);
+  if (!code2) throw unprocessable("That is not a Tatmaq card code", "BAD_CARD_CODE");
+  const card = await one(pool, `${SELECT_CARD} WHERE c.public_code = $1`, [code2]);
+  if (!card) throw notFound("That card was not recognised or cannot be used.", "CARD_NOT_USABLE");
+  const declineOn = (db) => async (reason) => {
+    await recordDecline(db, card, merchant, input2.amount, reason);
+    return { approved: false, reason };
+  };
+  const decline = declineOn(pool);
+  if (!usable(card)) return decline("This card cannot be used");
+  if (card.customer_id === merchant.id) return decline("A card cannot pay its own account holder");
+  let receivingId = input2.receivingAccountId;
+  if (receivingId) await assertOwnsAccount(pool, merchant.id, receivingId);
+  else {
+    const main = await one(pool, `SELECT id FROM accounts WHERE customer_id = $1 AND currency = $2 AND status = 'ACTIVE' AND category <> 'FIXED_TERM' ORDER BY (category = 'CURRENT') DESC, id LIMIT 1`, [merchant.id, card.currency]);
+    if (!main) return decline(`The merchant has no ${card.currency} account to receive this payment`);
+    receivingId = main.id;
+  }
+  const receiving = await accountSnapshot(pool, receivingId);
+  if (receiving.currency !== card.currency) return decline(`This card pays in ${card.currency}, but that account is in ${receiving.currency}`);
+  if (receiving.category === "FIXED_TERM") return decline("The merchant cannot receive into that account");
+  assertUsable(receiving, "CREDIT");
+  try {
+    await verifyTxnPin(card.user_id, input2.pin);
+  } catch (e) {
+    if (e instanceof AppError && (e.code === "BAD_PIN" || e.status === 429)) await recordDecline(pool, card, merchant, input2.amount, e.status === 429 ? "PIN locked" : "Wrong PIN");
+    throw e;
+  }
+  const limits = await qrLimitsFor(pool, { kyc_tier: card.kyc_tier, type: card.customer_type }, card.currency);
+  if (input2.amount > limits.perPayment) return decline(`Over the ${formatMinor(limits.perPayment, card.currency)} limit for a QR payment`);
+  return withTx(async (tx) => {
+    const decline2 = declineOn(tx);
+    const fresh = await one(tx, `${SELECT_CARD} WHERE c.id = $1 FOR UPDATE OF c`, [card.id]);
+    if (!usable(fresh)) return decline2("This card cannot be used");
+    const today2 = await getBusinessDate(tx);
+    const cap = fresh.limits?.dailyPurchase ?? limits.dailyDefault;
+    const used = await one(tx, `SELECT COALESCE(SUM(amount), 0) AS n FROM transfers WHERE card_id = $1 AND channel = 'QR_CARD' AND status = 'POSTED' AND business_date = $2`, [fresh.id, today2]);
+    if (Number(used.n) + input2.amount > cap) return decline2("Over the daily limit for this card");
+    try {
+      await assertWithinLimits(tx, { customerId: fresh.customer_id, tier: limitTierFor({ kyc_tier: fresh.kyc_tier, type: fresh.customer_type }), currency: fresh.currency, kind: "TRANSFER", amount: input2.amount });
+    } catch (e) {
+      if (e instanceof AppError && e.code === "LIMIT_EXCEEDED") {
+        await notify(tx, { userId: fresh.user_id, category: "CARD", title: "Card payment declined", body: e.message, data: { cardId: fresh.id } });
+        return decline2("Over a limit on the cardholder\u2019s account");
+      }
+      throw e;
+    }
+    const locked = await lockAccounts(tx, [fresh.account_id, receiving.id]);
+    const from = locked.get(fresh.account_id);
+    const to = locked.get(receiving.id);
+    if (from.status !== "ACTIVE" || from.category === "FIXED_TERM") return decline2("The cardholder\u2019s account cannot pay");
+    if (from.available < input2.amount) return decline2("Insufficient funds");
+    try {
+      assertBalanceCap(await getLimitPolicy(tx, limitTierFor(merchant), to.currency), to.ledger, input2.amount, "recipient");
+    } catch {
+      return decline2("The merchant\u2019s account is at its balance limit");
+    }
+    const reference = await nextRef(tx, "TRF");
+    const posted = await postEntry(tx, {
+      entryType: "CARD_PAYMENT",
+      description: `QR card payment ${reference}: ${maskName(fresh.full_name)} to ${merchant.full_name}`,
+      currency: from.currency,
+      refPrefix: "TXN",
+      createdBy: actor.userId,
+      sourceType: "TRANSFER",
+      lines: [debit(from.ledgerAccountId, input2.amount, `Card payment ${reference}`), credit(to.ledgerAccountId, input2.amount, `Card payment ${reference}`)],
+      metadata: { transferReference: reference, channel: "QR_CARD", cardLast4: fresh.last4, narrative: input2.reference ?? null, merchant: merchant.full_name }
+    });
+    const sim2 = await isSimulation(tx);
+    const t = await one(
+      tx,
+      `INSERT INTO transfers (reference, from_account_id, to_account_id, amount, currency, narrative, journal_entry_id, initiated_by, authorised_with, is_simulated, business_date, channel, card_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'PIN',$9,$10,'QR_CARD',$11) RETURNING id`,
+      [reference, from.id, to.id, input2.amount, from.currency, input2.reference ?? null, posted.id, actor.userId, sim2, today2, fresh.id]
+    );
+    await query(
+      tx,
+      `INSERT INTO card_transactions (card_id, account_id, kind, amount, currency, merchant, status, journal_entry_id, is_simulated, acceptor_customer_id, transfer_id)
+       VALUES ($1,$2,'PURCHASE',$3,$4,$5,'APPROVED',$6,$7,$8,$9)`,
+      [fresh.id, fresh.account_id, input2.amount, from.currency, merchant.full_name, posted.id, sim2, merchant.id, t.id]
+    );
+    await audit(tx, { actor, ctx, action: "CARD_PAYMENT_POSTED", entityType: "transfer", entityId: t.id, summary: `QR card payment ${reference}: ${formatMinor(input2.amount, from.currency)} from card ${fresh.reference} to ${merchant.full_name}` });
+    await notify(tx, { userId: fresh.user_id, category: "CARD", title: "Card payment", body: `${formatMinor(input2.amount, from.currency)} paid to ${merchant.full_name} with your card ending ${fresh.last4}. Reference ${reference}. Not you? Freeze the card in the app.`, sms: true, data: { cardId: fresh.id, transferId: t.id } });
+    await notify(tx, { userId: merchant.user_id, category: "TRANSFER_IN", title: "Card payment received", body: `${formatMinor(input2.amount, to.currency)} received. Reference ${reference}. Paid by ${maskName(fresh.full_name)}${maskName(fresh.full_name).endsWith(".") ? "" : "."}`, data: { transferId: t.id } });
+    await screenTransaction(tx, { kind: "CARD", customerId: fresh.customer_id, accountId: from.id, amount: input2.amount, currency: from.currency, journalEntryId: posted.id });
+    return { approved: true, reference, amount: input2.amount, currency: from.currency, holder: maskName(fresh.full_name), at: (/* @__PURE__ */ new Date()).toISOString(), merchantName: merchant.full_name };
+  });
+}
+async function merchantOverview(actor) {
+  if (!actor.customerId) return { merchant: false, open: false, accounts: [], today: [], recent: [] };
+  const c = await one(pool, "SELECT * FROM customers WHERE id = $1", [actor.customerId]);
+  const merchant = !!c?.merchant_enabled && c.status === "ACTIVE";
+  const open2 = merchant && await cardPaymentsOpen(pool);
+  if (!merchant) return { merchant: false, open: false, accounts: [], today: [], recent: [] };
+  const today2 = await getBusinessDate(pool);
+  const accounts = await query(pool, `SELECT id, account_number, currency, category FROM accounts WHERE customer_id = $1 AND status = 'ACTIVE' AND category <> 'FIXED_TERM' ORDER BY id`, [c.id]);
+  const takings = await query(pool, `SELECT t.currency, count(*) AS n, COALESCE(SUM(t.amount), 0) AS total FROM transfers t JOIN accounts ta ON ta.id = t.to_account_id WHERE ta.customer_id = $1 AND t.channel = 'QR_CARD' AND t.status = 'POSTED' AND t.business_date = $2 GROUP BY t.currency`, [c.id, today2]);
+  const recent = await query(
+    pool,
+    `SELECT ct.id, ct.amount, ct.currency, ct.status, ct.decline_reason, ct.created_at, cu.full_name AS holder, t.reference
+       FROM card_transactions ct JOIN cards cd ON cd.id = ct.card_id JOIN customers cu ON cu.id = cd.customer_id LEFT JOIN transfers t ON t.id = ct.transfer_id
+      WHERE ct.acceptor_customer_id = $1 ORDER BY ct.id DESC LIMIT 20`,
+    [c.id]
+  );
+  return {
+    merchant: true,
+    open: open2,
+    accounts: accounts.map((a) => ({ id: a.id, accountNumber: a.account_number, currency: a.currency, category: a.category })),
+    today: takings.map((r) => ({ currency: r.currency, count: Number(r.n), total: Number(r.total) })),
+    recent: recent.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, status: r.status, reason: r.decline_reason, at: r.created_at, holder: maskName(r.holder), reference: r.reference }))
+  };
+}
+async function setCardPaymentsEnabled(enabled, confirmed, actor, ctx) {
+  if (enabled && !confirmed) throw unprocessable("Confirm that QR card payments are permitted under Tatmaq\u2019s licence before switching them on.", "CONFIRMATION_REQUIRED");
+  await withTx(async (tx) => {
+    await setSetting(tx, "cardpay.enabled", enabled, actor.userId);
+    await audit(tx, {
+      actor,
+      ctx,
+      action: enabled ? "CARD_PAYMENTS_ENABLED" : "CARD_PAYMENTS_DISABLED",
+      entityType: "settings",
+      entityId: "cardpay.enabled",
+      summary: enabled ? "QR card payments switched on. The administrator confirmed they are permitted under Tatmaq\u2019s licence and have been reviewed by counsel." : "QR card payments switched off."
+    });
+  });
+}
+async function cardPaymentsStatus(db) {
+  const mode = await getMode(db);
+  return { enabled: await getSetting(db, "cardpay.enabled"), open: await cardPaymentsOpen(db), mode, simulation: mode === "SIMULATION" };
+}
+async function setMerchant(customerId, enabled, reason, actor, ctx) {
+  return withTx(async (tx) => {
+    const c = await one(tx, "SELECT * FROM customers WHERE id = $1 FOR UPDATE", [customerId]);
+    if (!c) throw notFound("Customer not found");
+    if (enabled) {
+      if (c.status !== "ACTIVE") throw unprocessable("Only an active customer can accept card payments", "CUSTOMER_NOT_ACTIVE");
+      const acc = await one(tx, `SELECT 1 FROM accounts WHERE customer_id = $1 AND status = 'ACTIVE' AND category <> 'FIXED_TERM'`, [customerId]);
+      if (!acc) throw unprocessable("The customer needs an active account to receive payments", "NO_ACCOUNT");
+    }
+    await query(tx, `UPDATE customers SET merchant_enabled = $2, merchant_enabled_at = CASE WHEN $2 THEN now() ELSE NULL END, merchant_enabled_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END WHERE id = $1`, [customerId, enabled, actor.userId]);
+    await audit(tx, { actor, ctx, action: enabled ? "MERCHANT_ENABLED" : "MERCHANT_DISABLED", entityType: "customer", entityId: customerId, summary: `${c.full_name} ${enabled ? "can now" : "can no longer"} accept QR card payments: ${reason}` });
+    await notify(tx, {
+      userId: c.user_id,
+      category: "CARD",
+      title: enabled ? "You can accept card payments" : "Card payments switched off",
+      body: enabled ? "Your account can now take Tatmaq QR card payments. Open Accept payments in the app." : "Your account can no longer take Tatmaq QR card payments."
+    });
   });
 }
 
@@ -135492,7 +135838,7 @@ async function settlementReport(db, currency2, days = 14) {
 init_pool();
 init_errors();
 init_audit();
-import crypto15 from "node:crypto";
+import crypto16 from "node:crypto";
 function parseCsv(text) {
   const clean2 = text.replace(/^\uFEFF/, "");
   const firstLine = clean2.split(/\r?\n/, 1)[0] ?? "";
@@ -135603,7 +135949,7 @@ function parseStatement(text) {
 async function importStatement(tx, input2, actor, ctx) {
   if (input2.data.length === 0) throw badRequest("That file is empty", "EMPTY_FILE");
   const lines = parseStatement(input2.data.toString("utf8"));
-  const fileSha = crypto15.createHash("sha256").update(input2.data).digest("hex");
+  const fileSha = crypto16.createHash("sha256").update(input2.data).digest("hex");
   const batch = await one(
     tx,
     `INSERT INTO statement_imports (file_name, file_sha256, currency, channel, rows_total, rows_new, rows_duplicate, imported_by) VALUES ($1,$2,$3,$4,$5,0,0,$6) RETURNING id`,
@@ -135615,7 +135961,7 @@ async function importStatement(tx, input2, actor, ctx) {
     const base2 = [input2.currency, l.valueDate, l.direction, l.amount, l.reference, l.description].join("|");
     const nth = (seen.get(base2) ?? 0) + 1;
     seen.set(base2, nth);
-    const hash2 = crypto15.createHash("sha256").update(`${input2.channel}|${base2}|${nth}`).digest("hex");
+    const hash2 = crypto16.createHash("sha256").update(`${input2.channel}|${base2}|${nth}`).digest("hex");
     const inserted = await query(
       tx,
       `INSERT INTO channel_statement_lines (channel, currency, value_date, direction, amount, reference, description, is_simulated, import_id, line_hash)
@@ -137106,17 +137452,17 @@ init_secrets_policy();
 init_audit();
 init_rbac();
 init_auth();
-import crypto16 from "node:crypto";
+import crypto17 from "node:crypto";
 function temporaryPassword() {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const lower = "abcdefghijkmnopqrstuvwxyz";
   const digits = "23456789";
   const symbols = "!@#$%^&*";
-  const pick2 = (set2) => set2[crypto16.randomInt(0, set2.length)];
+  const pick2 = (set2) => set2[crypto17.randomInt(0, set2.length)];
   const all = upper + lower + digits + symbols;
   const chars = [pick2(upper), pick2(lower), pick2(digits), pick2(symbols), ...Array.from({ length: 10 }, () => pick2(all))];
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = crypto16.randomInt(0, i + 1);
+    const j = crypto17.randomInt(0, i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join("");
@@ -137642,7 +137988,7 @@ init_pool();
 init_audit();
 init_notifications();
 import { execFile } from "node:child_process";
-import crypto17 from "node:crypto";
+import crypto18 from "node:crypto";
 import fs9 from "node:fs";
 import os3 from "node:os";
 import path6 from "node:path";
@@ -137680,8 +138026,8 @@ async function run(cmd, args, env2) {
   }
 }
 async function encryptFile(src, dest, key) {
-  const iv = crypto17.randomBytes(12);
-  const cipher = crypto17.createCipheriv("aes-256-gcm", key, iv);
+  const iv = crypto18.randomBytes(12);
+  const cipher = crypto18.createCipheriv("aes-256-gcm", key, iv);
   const out = fs9.createWriteStream(dest, { mode: 384 });
   out.write(Buffer.concat([MAGIC, iv]));
   await pipeline3(fs9.createReadStream(src), cipher, out, { end: false });
@@ -137702,7 +138048,7 @@ async function decryptFile(src, dest, key) {
   fs9.readSync(fd, tag, 0, TAG_BYTES, size - TAG_BYTES);
   fs9.closeSync(fd);
   if (!header2.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("That is not a Tatmaq backup file");
-  const decipher = crypto17.createDecipheriv("aes-256-gcm", key, header2.subarray(MAGIC.length));
+  const decipher = crypto18.createDecipheriv("aes-256-gcm", key, header2.subarray(MAGIC.length));
   decipher.setAuthTag(tag);
   try {
     await pipeline3(fs9.createReadStream(src, { start: headerLen, end: size - TAG_BYTES - 1 }), decipher, fs9.createWriteStream(dest, { mode: 384 }));
@@ -137711,7 +138057,7 @@ async function decryptFile(src, dest, key) {
   }
 }
 async function sha256File(file2) {
-  const h = crypto17.createHash("sha256");
+  const h = crypto18.createHash("sha256");
   await pipeline3(fs9.createReadStream(file2), h);
   return h.digest("hex");
 }
@@ -137756,7 +138102,7 @@ async function createBackup(opts = { trigger: "SCHEDULED" }) {
     if (fs9.existsSync(path6.join(config.dataDir, "uploads"))) tarArgs.push("-C", config.dataDir, "uploads");
     await run("tar", tarArgs);
     const stamp = startedAt.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-    const fileName = `tatmaq-backup-${stamp}-${crypto17.randomBytes(3).toString("hex")}.tar.enc`;
+    const fileName = `tatmaq-backup-${stamp}-${crypto18.randomBytes(3).toString("hex")}.tar.enc`;
     const dest = path6.join(config.backup.dir, fileName);
     await encryptFile(path6.join(dir2, "bundle.tar"), dest, config.secrets.backupKey);
     const counts = await one(pool, `SELECT (SELECT count(*) FROM customers) AS customers, (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM journal_entries) AS journal_entries, (SELECT count(*) FROM documents) AS documents`);
@@ -137856,7 +138202,7 @@ adminRouter.get("/customers/:id", requirePermission("customers.view"), async (re
     listLoans(pool, { customerId: id }),
     listDeposits(pool, { customerId: id, limit: 10 }),
     query(pool, "SELECT id, rule_code, severity, status, created_at FROM suspicious_alerts WHERE customer_id = $1 ORDER BY id DESC LIMIT 10", [id]),
-    listCards(pool, { customerId: id })
+    listCards(pool, { customerId: id }).then((cs) => cs.map(staffView))
   ]);
   const approver = c.approved_by ? await one(pool, "SELECT full_name FROM employees WHERE user_id = $1", [c.approved_by]) : null;
   const user = await one(pool, "SELECT status, last_login_at, mfa_required FROM users WHERE id = $1", [c.user_id]);
@@ -138148,7 +138494,22 @@ adminRouter.post("/limits/propose", requirePermission("limits.manage"), async (r
   const b = parse4(external_exports.object({ tier: external_exports.enum(["TIER1", "TIER2", "TIER3", "BUSINESS"]), currency, values: external_exports.record(external_exports.string(), external_exports.number().int().min(0)) }), req.body);
   res.status(202).json(await withTx((tx) => createApprovalRequest(tx, { type: "LIMIT_CHANGE", title: `Change ${b.tier} limits (${b.currency})`, payload: b }, req.auth.actor, req.ctx)));
 });
-adminRouter.get("/cards", requirePermission("cards.view"), async (req, res) => res.json({ cards: await listCards(pool, { status: req.query.status }) }));
+adminRouter.get("/cards", requirePermission("cards.view"), async (req, res) => res.json({ cards: (await listCards(pool, { status: req.query.status })).map(staffView) }));
+adminRouter.get("/cards/:id/print", requirePermission("cards.manage"), async (req, res) => {
+  const origin = config.deployment.publicUrl ?? `${req.protocol}://${req.get("host")}`;
+  sendFile(res, await printCard(intParam(req, "id"), origin, req.auth.actor, req.ctx), "inline");
+});
+adminRouter.get("/card-payments", requirePermission("cards.view"), async (_req, res) => res.json(await cardPaymentsStatus(pool)));
+adminRouter.post("/card-payments", requirePermission("cards.merchants"), async (req, res) => {
+  const b = parse4(external_exports.object({ enabled: external_exports.boolean(), confirmed: external_exports.boolean().default(false) }), req.body);
+  await setCardPaymentsEnabled(b.enabled, b.confirmed, req.auth.actor, req.ctx);
+  res.json(await cardPaymentsStatus(pool));
+});
+adminRouter.post("/customers/:id/merchant", requirePermission("cards.merchants"), async (req, res) => {
+  const b = parse4(external_exports.object({ enabled: external_exports.boolean(), reason: external_exports.string().trim().min(5).max(200) }), req.body);
+  await setMerchant(intParam(req, "id"), b.enabled, b.reason, req.auth.actor, req.ctx);
+  res.json({ ok: true });
+});
 adminRouter.post("/cards/:id/approve", requirePermission("cards.manage"), async (req, res) => {
   await approveCard(intParam(req, "id"), req.auth.actor, req.ctx);
   res.json({ ok: true });
@@ -138608,6 +138969,7 @@ init_settings();
 init_pool();
 var upload2 = (0, import_multer2.default)({ storage: import_multer2.default.memoryStorage(), limits: { fileSize: config.storage.maxUploadBytes, files: 1 } });
 var lookupLimiter = limiter("lookup", 40, 10 * 6e4, "Too many account look-ups. Please wait a few minutes.");
+var qrLimiter = limiter("qr", 60, 10 * 6e4, "Too many card checks. Please wait a few minutes.");
 var money3 = external_exports.number().int().positive().max(1e12);
 var pin = external_exports.string().regex(/^\d{4,6}$/, "Enter your 4 to 6 digit PIN");
 var otp = external_exports.string().regex(/^\d{6}$/, "Enter the 6 digit code").optional();
@@ -138895,13 +139257,16 @@ bank.get("/loans/:id/statement", async (req, res) => {
   sendFile2(res, await loanStatementPdf(id, req.auth.actor, req.ctx), "attachment");
 });
 bank.get("/loans/repayments/:id/receipt", async (req, res) => sendFile2(res, await receiptPdf("repayment", intParam(req, "id"), req.auth.actor, req.ctx)));
-bank.get("/cards", async (req, res) => res.json({ cards: await listCards(pool, { customerId: req.auth.actor.customerId }) }));
+bank.get("/cards", async (req, res) => {
+  const customerId = req.auth.actor.customerId;
+  res.json({ cards: await withQrLimits(pool, customerId, await listCards(pool, { customerId })) });
+});
 bank.post("/cards", idempotent(async (req) => {
   const b = parse4(external_exports.object({ accountId: external_exports.number().int().positive(), type: external_exports.enum(["PHYSICAL", "VIRTUAL"]) }), req.body);
   return { status: 201, body: await requestCard(b, req.auth.actor, req.ctx) };
 }));
 bank.post("/cards/:id/activate", async (req, res) => {
-  const b = parse4(external_exports.object({ last4: external_exports.string().regex(/^\d{4}$/), pin }), req.body);
+  const b = parse4(external_exports.object({ last4: external_exports.string().trim().regex(/^[0-9A-Za-z]{4}$/, "Enter the last 4 characters of the code on your card"), pin }), req.body);
   await activateCard(intParam(req, "id"), b, req.auth.actor, req.ctx);
   res.json({ ok: true });
 });
@@ -138926,6 +139291,15 @@ bank.post("/cards/:id/limits", async (req, res) => {
   await setCardLimits(intParam(req, "id"), b, req.auth.actor, req.ctx);
   res.json({ ok: true });
 });
+bank.get("/merchant", async (req, res) => res.json(await merchantOverview(req.auth.actor)));
+bank.post("/qr/lookup", qrLimiter, async (req, res) => {
+  const b = parse4(external_exports.object({ code: external_exports.string().min(8).max(300) }), req.body);
+  res.json(await lookupCard(b.code, req.auth.actor));
+});
+bank.post("/qr/pay", qrLimiter, idempotent(async (req) => {
+  const b = parse4(external_exports.object({ code: external_exports.string().min(8).max(300), amount: money3, reference: external_exports.string().trim().max(60).optional(), receivingAccountId: external_exports.number().int().positive().optional(), pin }), req.body);
+  return { body: await acceptPayment(b, req.auth.actor, req.ctx) };
+}));
 bank.get("/cards/:id/transactions", async (req, res) => res.json({ transactions: await ownedCardTransactions(pool, req.auth.actor, intParam(req, "id")) }));
 if (config.deployment.allowSimulation) {
   bank.post("/cards/:id/simulate-payment", async (req, res) => {
@@ -139065,7 +139439,7 @@ var publicConfig = async (_req, res) => {
     registrationOpen: await registrationOpen(pool),
     // Without an SMS provider the one-time codes arrive by email, so registration must collect one.
     emailRequired: !adapters2.messaging.channels.SMS,
-    features: { moneyMovement: mode !== "SETUP", cards: adapters2.cards.available, loans: mode === "SETUP" ? false : await canLend(pool) },
+    features: { moneyMovement: mode !== "SETUP", cards: adapters2.cards.available, qrPayments: await cardPaymentsOpen(pool), loans: mode === "SETUP" ? false : await canLend(pool) },
     notice: sim2 ? "SIMULATION MODE: balances, deposits, loans, interest and cards in this system are simulated. No real money moves and no real deposits are taken. Real banking starts only through an authorised structure or licensed partners." : mode === "SETUP" ? "Tatmaq is online but not yet taking money. You can apply for an account and have your identity verified. Deposits, withdrawals, transfers and loans open when Tatmaq goes live. Please do not send money to Tatmaq yet." : null,
     demo: hints?.value ?? null
   });
@@ -139164,6 +139538,10 @@ function createApp() {
       crossOriginResourcePolicy: { policy: "same-origin" }
     })
   );
+  app.use((_req, res, next) => {
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=()");
+    next();
+  });
   app.use((0, import_cookie_parser.default)());
   app.use(requestContext);
   app.use(import_express7.default.json({ limit: "1mb" }));

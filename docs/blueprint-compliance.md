@@ -15,8 +15,8 @@ Checks referred to below: **`server/tests`** (tests against a real PostgreSQL da
 | Requirement | Status | Where and how checked |
 |---|---|---|
 | Web app, mobile-friendly app, administrative portal | Done | `client/src`: customer `/app`, staff `/admin`, public pages. Responsive with a bottom tab bar on phones. `e2e/tour.mjs` opens every page at desktop and 390 px width and checks for sideways scrolling |
-| Simulated and real transactions kept apart; real deposits, lending, interest and cards only through authorised structures | Done | Three modes enforced by the database (`009_modes_and_security.sql`): SIMULATION is demo-only and a deployed instance refuses it; SETUP is online with customer money locked at service, ledger and trigger level; PRODUCTION is reached only through a two-person go-live and never reverts. Lending and deposit interest follow the recorded licence type; cards stay off without an issuer. Every record carries `is_simulated`. (`modes.test.ts`, `setup.test.ts`, `e2e/online.mjs`) |
-| 1 account per approved member, 2 accurate balances, 3 deposits through approved channels, 4 withdrawals, 5 transfers, 6 savings and interest, 7 lending, 8 revenue from permitted charges, 9 common fund, 10 cards through authorised partners, 11 audit trail, 12 real-time reports, 13 secure access | Done (10 is a Seam for the issuer) | Each is covered in the sections below |
+| Simulated and real transactions kept apart; real deposits, lending, interest and cards only through authorised structures | Done | Three modes enforced by the database (`009_modes_and_security.sql`): SIMULATION is demo-only and a deployed instance refuses it; SETUP is online with customer money locked at service, ledger and trigger level; PRODUCTION is reached only through a two-person go-live and never reverts. Lending and deposit interest follow the recorded licence type; paying with QR cards stays off until a Super Administrator switches it on. Every record carries `is_simulated`. (`modes.test.ts`, `setup.test.ts`, `e2e/online.mjs`) |
+| 1 account per approved member, 2 accurate balances, 3 deposits through approved channels, 4 withdrawals, 5 transfers, 6 savings and interest, 7 lending, 8 revenue from permitted charges, 9 common fund, 10 cards through authorised partners, 11 audit trail, 12 real-time reports, 13 secure access | Done (10: Tatmaq's own QR cards are built; a Visa or Mastercard issuer would be a Seam) | Each is covered in the sections below |
 
 ## 3. User categories
 
@@ -100,7 +100,11 @@ Checks referred to below: **`server/tests`** (tests against a real PostgreSQL da
 
 | Requirement | Status | Where |
 |---|---|---|
-| Physical and virtual cards through an authorised issuer; no network branding; no PAN, CVV or PIN stored | Done in simulation; **off online until an issuer is connected** (Seam) | `services/cards.ts`, `adapters/index.ts`: without an issuer a card request answers `CARDS_UNAVAILABLE` and the screens say cards are coming soon. Only the last four digits and the expiry are stored |
+| Physical and virtual cards; no network branding; no card number, CVV or card PIN exists or is stored | Done: Tatmaq's own QR cards (not a Visa or Mastercard). Issuing, printing and activation work online from the first day; **paying is off until a Super Administrator switches it on** | `services/cards.ts`, `services/qrpay.ts`, `lib/cardcode.ts`, `adapters/index.ts` (`TatmaqQrCards`), migration `010_qr_cards.sql`. A card has a public code held in its QR; staff see only its last four characters (`qrcards.test.ts`, `e2e/qrcard.mjs`, `e2e/online.mjs`) |
+| Print cards ourselves | Done | `GET /admin/cards/:id/print`: a front and back PDF in the standard card size with a vector QR and a four-module quiet zone; who printed it and how often is recorded. `e2e/qrcard.mjs` decodes the QR from the printed PDF |
+| Pay with a card at a merchant, authorised by the customer's own PIN | Done | `POST /me/qr/lookup` and `/me/qr/pay` (idempotent). A transfer under the usual locks, limits and screening; declines are recorded; a wrong PIN counts toward the PIN lock. Scanning uses the phone camera in the browser (`e2e/qrcard.mjs` uses a simulated camera) |
+| Who may take payments, and how much | Done | A Super Administrator approves each merchant (`cards.merchants`) and switches the facility on with a recorded confirmation. Each payment stays below the one-time-code threshold; every card has a daily cap its owner can lower; tier limits and balance caps still apply |
+| A Visa or Mastercard through a licensed issuer | **Seam** | `CardIssuerAdapter` in `adapters/index.ts`. Nothing is connected |
 | Request, activate, freeze, unfreeze, lost, **replacement**, limits, history | Done | **New**: replacement for damaged, expired or undelivered cards (closes the old card, files a new request, shows the replacement fee first) and a **card application form** filed for every request (`documents.test.ts`) |
 
 ## 14. Security and transaction authorisation
@@ -156,7 +160,7 @@ All fourteen required reports are produced from the ledger when run, in both cur
 | Requirement | Status | Where |
 |---|---|---|
 | Distinguish the five models: simulated prototype, platform with a licensed institution, deposit-taking institution, lending or microfinance institution, payment service and card programme through partners | Done | The demo is the simulated prototype; the go-live evidence records which of `PARTNER_ONLY`, `PAYMENT_PARTNER`, `CREDIT_ONLY_MFI`, `DTMFI`, `COMMERCIAL_BANK` applies, and that choice switches lending and deposit interest on or off |
-| No real deposits, promised deposit interest, pooled lending or regulated cards without approvals | Done | Locked SETUP mode, the two-person go-live with signed attestation, and the licence-driven limits (see section 1). The platform records what the operator attests; it cannot verify a licence or a legal opinion (`docs/go-live-checklist.md`) |
+| No real deposits, promised deposit interest, pooled lending or regulated cards without approvals | Done | Locked SETUP mode, the two-person go-live with signed attestation, and the licence-driven limits (see section 1). The platform records what the operator attests; it cannot verify a licence or a legal opinion (`docs/go-live-checklist.md`). QR card payments add a further switch whose confirmation is kept in the audit trail |
 | Customer identification, AML controls, transaction monitoring, privacy protections, record retention | Done; policy Needs sign-off | KYC tiers, risk rating, alert rules, encrypted documents, seven-year retention, privacy notice (draft). Thresholds and wording need the compliance officer and counsel |
 
 ## 23. Development phases
@@ -167,7 +171,7 @@ All fourteen required reports are produced from the ledger when run, in both cur
 | 2. Financial management (ledger, savings, interest, loans, common fund, reports) | Done |
 | 3. Administration and security (roles, approvals, documents, PIN, MFA, audit, notifications) | Done |
 | 4. Financial institution integration | **Manual settlement works without a partner** (safeguarding account, staff payouts, CSV bank statement import, reconciliation, settlement monitoring); an API integration with a licensed partner is a future seam |
-| 5. Debit card integration | **Seam**: lifecycle, limits, replacement and authorisation handling exist; connect the issuer |
+| 5. Debit card integration | **Done for Tatmaq's own QR cards** (issue, print, activate, pay, limits, replacement). **Seam** for a Visa or Mastercard issuer: implement the issuer interface |
 | 6. Expansion | Business accounts and a mobile-friendly web app are in; merchant services and further products are future work |
 
 ## 24. Design requirements, and 25. Final development instructions

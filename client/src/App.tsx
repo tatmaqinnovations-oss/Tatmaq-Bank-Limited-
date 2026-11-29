@@ -22,6 +22,8 @@ import { AccountDetail, AccountsPage } from './pages/customer/Accounts';
 import { DepositPage } from './pages/customer/Deposit';
 import { WithdrawPage } from './pages/customer/Withdraw';
 import { SendPage } from './pages/customer/Send';
+import { CardLandingPage } from './pages/public/CardLanding';
+import { AcceptPage } from './pages/customer/Accept';
 import { TransactionsPage } from './pages/customer/Transactions';
 import { StatementsPage } from './pages/customer/Statements';
 import { SavingsPage } from './pages/customer/Savings';
@@ -152,6 +154,7 @@ export function App() {
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       <Route path="/forgot" element={<GuestOnly><ForgotPage /></GuestOnly>} />
       <Route path="/tariff" element={<TariffPage />} />
+      <Route path="/c/:code" element={<CardLandingPage />} />
       <Route path="/terms" element={<LegalPage slug="terms" />} />
       <Route path="/privacy" element={<LegalPage slug="privacy" />} />
 
@@ -170,6 +173,7 @@ export function App() {
         <Route path="loans/applications/:id" element={<ApplicationDetailPage />} />
         <Route path="loans/:id" element={<LoanDetailPage />} />
         <Route path="cards" element={<Needs feature="cards"><CardsPage /></Needs>} />
+        <Route path="accept" element={<AcceptPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="security" element={<SecurityPage />} />

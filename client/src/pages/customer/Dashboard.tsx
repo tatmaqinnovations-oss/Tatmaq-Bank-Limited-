@@ -163,7 +163,7 @@ function Content({ d }: { d: any }) {
               {cards.slice(0, 2).map((c: any) => (
                 <Link key={c.id} to="/app/cards" className="block space-y-2">
                   <CardFace card={c} />
-                  <p className="flex items-center justify-between text-xs text-ink-500"><span>{humanize(c.cardType)} · ending {c.last4 ?? '----'}</span><StatusBadge status={c.status} /></p>
+                  <p className="flex items-center justify-between text-xs text-ink-500"><span>{humanize(c.cardType)} · code ending {c.last4 ?? '----'}</span><StatusBadge status={c.status} /></p>
                 </Link>
               ))}
             </div>
