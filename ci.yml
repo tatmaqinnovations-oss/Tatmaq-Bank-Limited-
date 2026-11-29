@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: tatmaq
+          POSTGRES_PASSWORD: tatmaq
+          POSTGRES_DB: tatmaq_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tatmaq" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://tatmaq:tatmaq@127.0.0.1:5432/tatmaq_test
+      TEST_DATABASE_URL: postgres://tatmaq:tatmaq@127.0.0.1:5432/tatmaq_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The file list used to check uploads is current
+        run: |
+          node scripts/check-upload.mjs --update
+          if ! git diff --quiet -- scripts/manifest.txt; then
+            echo "scripts/manifest.txt is out of date. Run 'node scripts/check-upload.mjs --update' and commit the result."
+            exit 1
+          fi
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build the web app
+        run: npm run build
+      - name: Build the serverless API
+        run: npm run build:api
+      - name: The committed API bundle must match the source
+        run: |
+          if ! git diff --quiet -- api/index.mjs; then
+            echo "api/index.mjs is out of date. Run 'npm run build:api' and commit the result."
+            exit 1
+          fi

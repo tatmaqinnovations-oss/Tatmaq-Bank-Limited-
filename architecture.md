@@ -1,0 +1,173 @@
+# Architecture
+
+## Shape of the system
+
+```
+Browser (React single-page app, mobile-first)
+   |  HTTPS, cookies + CSRF token, Idempotency-Key on every money request
+   v
+Express API ── http/ (readiness guard, auth, CSRF, shared rate limits, idempotency, validation with Zod)
+   |
+   v
+services/  ── ledger, deposits, withdrawals, transfers, savings, interest, loans, fund,
+   |          approvals, compliance, reports, reconciliation, documents, cards, eod,
+   |          gate and go-live, authenticator (TOTP), statement import ...
+   |            |
+   |            +── adapters/  messaging (SMTP, Twilio), payment settlement (manual), card issuer
+   |                           (simulated versions only in a demo)
+   v
+PostgreSQL ── the ledger, the mode, its triggers and constraints are the last line of defence
+```
+
+The browser only ever talks to one origin, so cookies stay `SameSite=Lax`, `HttpOnly` (and `Secure` over HTTPS). Two ways to run the same code:
+
+* **Vercel + Supabase**: the CDN serves `client/dist`; every `/api/...` request is rewritten (see `vercel.json`) to one serverless function, `api/index.mjs`, which is the whole server bundled into a single file (esbuild: dependencies, the SQL migrations and the PDF fonts included, so a cold start reads one file and nothing can be missing at run time). The database is Supabase Postgres reached through its pooler. Nothing runs in the background: the nightly job is a Vercel cron call, backups run in GitHub Actions.
+* **A long-running server** (a VM, a container, the sandbox): `npm start` serves both, applies database updates at start, and runs the nightly job and backups on a timer.
+
+## Modes, and how they are enforced
+
+`system.mode` is `SIMULATION`, `SETUP` or `PRODUCTION`, and it is set once, when the installation is initialised.
+
+* A trigger on `system_settings` (`protect_system_mode`) refuses to delete or truncate the mode, refuses any change except SETUP to PRODUCTION, and accepts that only while an **approved** `GO_LIVE` approval request exists whose decider is not its requester. The application cannot flip it by itself, and nothing can flip it back.
+* In SETUP, customer money is locked in three places: services check first and say why (`assertMoneyOpen`, HTTP 423 `MONEY_LOCKED`); `postEntry` maps the failure; and a `BEFORE INSERT` trigger on `ledger_lines` refuses any line on a customer account or on `1010` (the safeguarded customer funds), so a missed service check cannot move money. The institution's own accounts (capital, expenses) stay usable.
+* `runtime.ts` decides whether a deployment may serve at all (missing settings, unreachable or unmigrated database, a SIMULATION database where simulation is not allowed) and answers 503 with the reason, which the web app turns into its setup and status page. A deployed instance (`NODE_ENV=production` or Vercel) never serves SIMULATION and never invents secrets.
+* The go-live checklist (`services/gate.ts`) mixes attested evidence with checks the platform makes itself; `services/goLive.ts` holds the signed request and the approval executor, which re-checks everything at the moment of approval.
+* The recorded licence type feeds `canLend` and `canOfferDepositInterest`: under a licence that does not allow them, loan applications and overdrafts are refused, interest does not accrue and interest-bearing products cannot be active.
+
+## Database connection and exposure
+
+`db/connection.ts` turns the URL into node-postgres options and decides TLS in one place (`DATABASE_SSL`, `DATABASE_CA_CERT`); `sslmode` in the URL is ignored on purpose. Supabase's pooler runs in transaction mode, so the application uses only transaction-scoped features (`pg_advisory_xact_lock`, no session state, no named prepared statements). Migrations and backups, which need a session, use `DATABASE_SESSION_URL`.
+
+Supabase exposes the `public` schema through its Data API. After every migration `hardenSchema` enables row level security on every table (no policies, so only the owner reads), revokes the Data API roles' privileges and execute rights, and the health page and the go-live gate re-audit it.
+
+## Serverless specifics
+
+* **Documents** are encrypted (AES-256-GCM) and stored as `bytea` in `document_blobs` (a disk driver remains for earlier installations), so a database backup contains them. Uploads are limited to 4 MB, below the platform's request limit.
+* **Rate limits** are counted in Postgres so they hold across instances; sign-in and PIN lockouts were already in the database.
+* **Messages** are inserted `QUEUED` inside the business transaction and sent after it commits (`afterCommit`), so a rolled-back payment never announces itself; failures are retried by the nightly job. One-time codes are sent inline, reported to the person if delivery fails, and stored masked.
+* **Scheduled work**: `GET /api/cron/daily` (bearer `CRON_SECRET`, which Vercel sends itself) runs `runDailyJobs`: close business days, retry messages, tidy expired sessions and codes; every run is logged in `job_runs`. The same function is behind **Run end of day now**.
+* **Bundling pitfalls handled in `scripts/build-api.mjs`**: the SQL migrations are embedded, `unicode-properties` is pointed at its inline-data variant, and `lib/pdfFonts.ts` registers the PDF fonts explicitly. The script `npm run preview:vercel` and `e2e/online.mjs` run the bundle from a directory with no `node_modules`, which is how those were found.
+
+## Money
+
+* All amounts are **integer minor units** (cents) in `BIGINT` columns and JavaScript safe integers. There are no floating point amounts anywhere in the ledger path. The client parses what people type with `toMinor()`, which accepts at most two decimals.
+* Interest is accrued in **micro-cents** (1e-6 of a cent) using `BigInt` arithmetic. The fraction that does not make a whole cent is carried forward per account (`interest_carry`), so nobody loses interest to rounding and the books still balance to the cent.
+* Dates that matter for banking are **business dates** in `Africa/Harare`. `DATE` columns come back to the application as plain `YYYY-MM-DD` strings, never as `Date` objects, so there is no timezone drift.
+* Currencies are `USD` and `ZWG`. Every journal entry has exactly one currency and each ledger line is tied to a ledger account of that currency by a composite foreign key.
+
+## The ledger
+
+A strict double-entry ledger (`journal_entries`, `ledger_lines`) with these guarantees enforced **by PostgreSQL**, not by application code:
+
+| Guarantee | Mechanism |
+|---|---|
+| Entries and lines can never be updated, deleted or truncated | `BEFORE UPDATE/DELETE` and `TRUNCATE` triggers raise an error (`*_append_only`, `*_no_truncate`) |
+| Every entry balances (debits = credits) per currency | Deferred constraint trigger `ledger_lines_balanced`, checked at commit |
+| A line's currency matches its account's currency | Composite foreign key |
+| Balances are always current and cannot breach floors | Trigger `ledger_lines_apply` maintains `ledger_balances`; `CHECK` constraints stop customer accounts going negative (no overdraft) and stop system cash going below zero |
+| A correction is visible | The only way to fix an entry is a **reversal** entry that references it (`reverses_entry_id`); the original remains |
+| A retry cannot post twice | Journal-level idempotency keys, plus an `Idempotency-Key` header on every money-moving HTTP endpoint |
+
+Deadlocks are avoided by a fixed lock order: customer accounts first (sorted by id), then system rows. `withTx` retries on serialization failures and deadlocks.
+
+### Chart of accounts (one set per currency)
+
+| Code | Class | Name |
+|---|---|---|
+| 1010 | Asset | Customer funds held with partner bank (safeguarded) |
+| 1020 | Asset | Institutional operating cash |
+| 1100 | Asset | Loans receivable, principal |
+| 1110 | Asset | Interest receivable, loans |
+| 1190 | Asset (contra) | Allowance for loan losses |
+| 2200 | Liability | Interest payable, customer deposits |
+| 2300 | Liability | Levies and taxes payable |
+| 2400 | Liability | Unallocated receipts (suspense) |
+| 2500 | Liability | Borrowings and other authorised funding |
+| 3000 / 3100 / 3900 | Equity | Institutional capital / member contributions / retained earnings |
+| 4100-4900 | Income | Loan interest, account fees, transaction fees, card fees, loan processing and late fees, other |
+| 5100-5390 | Expense | Interest on deposits, loan loss provision, salaries, premises, technology, compliance and legal, marketing, bank charges, other |
+
+Each customer account is a **liability ledger account** `CA-<accountNumber>`. A customer's balance is therefore not a column that can be edited: it is the sum of ledger lines, kept in `ledger_balances` by the trigger. There is no endpoint, and no SQL path for the application role, that sets a balance directly.
+
+## Customer money versus the company's money
+
+* Customer deposits are backed by account **1010** (the safeguarded account at the partner bank). The company's own cash is **1020**. They are never merged.
+* An end-of-day **sweep** tops 1010 up from 1020 when customer liabilities exceed it, and releases any surplus back. A shortfall that cannot be covered raises a notification to staff.
+* Before any payout the system calls `ensureSettlementFunds`, so money is actually there to settle with.
+* **Loans are funded only from the company's own money.** The lending ceiling is own equity times a configurable ratio (default 1.00x), a liquidity stop level blocks new loans if liquid assets fall too low, and `fund.allow_deposit_funded_lending` is `false` and stays that way unless licence and policy allow it.
+
+## Security model
+
+* **Passwords** hashed with scrypt. The transaction **PIN** is hashed with scrypt plus an HMAC pepper. Policies reject weak secrets: common passwords, passwords containing the person's name, phone or email, long repeats, and PINs that are common, repeated or a run of consecutive digits.
+* **Lockouts**: 5 wrong passwords lock sign-in for 15 minutes; 3 wrong PINs lock transactions for 30 minutes. PIN checks run in their own committed statement, so a failed attempt is counted even if the surrounding transaction rolls back.
+* **Sessions**: opaque random tokens stored only as HMAC hashes, idle timeout, per-session CSRF token (`x-csrf-token`), a device cookie to recognise known devices, and a list of devices the user can sign out remotely. A password change signs out every other session.
+* **Second factor**: staff of a real installation use an **authenticator app** (RFC 6238 TOTP; secrets encrypted at rest; each time step usable once; ten single-use recovery codes; enrolment at first sign-in; replacing a phone needs the password and a current code; a Super Administrator can reset a colleague, and `npm run reset-mfa` is the last resort). The demo keeps texted codes. Customers get a **one-time code** by email or SMS on a new device: 6 digits, stored hashed, 5-minute life, single use. For payments the code is **bound to the exact transaction** (a context hash of type, accounts, amount, destination), so a code issued for one payment is useless for another. The API signals this with `428 OTP_REQUIRED`, and the client repeats the identical request with the code and the same idempotency key.
+* **Role-based access**: 47 permission codes grouped into three staff roles (Super Administrator holds all of them). Routes check permissions server-side; the UI hides what a role cannot use but never relies on that.
+* **Maker-checker** (`approval_requests`): fees, levies, limits, products, fund contributions and expenses, manual adjustments, journal reversals, customer reinstatement or closure, and loan write-offs are *requests* that a **different** person approves, with their own PIN. A database `CHECK` (`decided_by <> requested_by`) backs this up. Further separation: a loan's reviewer cannot approve it, its approver cannot pay it out, a verifier cannot be the second approver of the same deposit, nobody can approve their own customer record.
+* **Audit trail** (`audit_logs`): append-only by trigger, and **hash-chained**: each row's hash covers the previous row's hash, so editing or removing history breaks the chain. `GET /admin/audit/verify` (and the *Verify integrity* button) recomputes it.
+* **Documents** are encrypted with AES-256-GCM at rest (in the database), content-sniffed by magic bytes (type claims are not trusted), size-limited, given a retention date, and every access is logged.
+* **Cards**: the system stores only the last four digits, expiry month/year and status. It never stores a full card number, CVV or PIN, and shows no payment-network branding.
+* **HTTP hardening**: Helmet with a strict Content-Security-Policy, rate limits on sign-in, registration, reset and recipient look-up, request validation with Zod on every route, no stack traces to clients, request ids in error responses.
+
+## Interest calculation methods
+
+A savings product chooses how its interest is worked out. **Daily closing balance** accrues one row per account per day (balance times rate over 360 or 365, in micro-cents). **Lowest balance in the month** records each day's closing balance in `interest_balance_snapshots` and, on the last day of the month, accrues once on the lowest of them for every day the account was open, so a mid-month withdrawal costs interest exactly as the product says. Both feed the same accrued, approved and paid sub-ledger and the same month-end runs. `interestDetail` returns what a customer needs to check any figure: the explanation in words, each accrual with the balance it used, payments, and (lowest-balance method) the month so far. Products and the explanation text are validated and generated server-side (`products.ts`), so a screen, a PDF and the public tariff always describe interest the same way.
+
+## Overdraft facilities
+
+Without a facility no account can go below zero: the database refuses it (`ledger_balances.max_net_debit = 0`). A facility is a small loan from own funds. It is proposed by a Finance Officer, approved by a Super Administrator (maker-checker), and allowed only for a verified, active customer rated below high risk with no loan in arrears, on a current or business account, up to a cap, and only while own-funds lending capacity (which counts every authorised limit, used or not) can cover it. On approval the limit and the database ceiling change together. The safeguarding sweep counts only positive balances, so what an overdraft draws out of the safeguarded account is topped up from own cash, never from other customers' money. Reports show overdrawn accounts gross: customer deposits as a liability, overdrawn accounts as an asset (1200). Customers are reminded weekly. No price is configured.
+
+## Documents and acceptance
+
+The terms and privacy notice live in `content/legal.ts` and feed the public pages, the PDFs and the acceptance record, which stores the version and a hash of the exact text next to the customer's typed name and network address. Approval files an account opening form and the terms in the customer's encrypted document store; every card request files an application form; loans have statements; cash receipts carry both handover acknowledgements. Receipt issuance is audited.
+
+## Backups
+
+`ops/backup.ts` builds one archive of a `pg_dump` (documents included, because they live in the database; the uploads folder too where the disk driver was used) and seals it with AES-256-GCM (own key; the authentication tag catches a single changed bit). Each backup is opened and its `pg_restore` catalogue read straight away, recorded in `backup_runs` only once the file exists (so a dump never holds a record of itself), and older files are pruned by retention. An advisory lock prevents overlap; the server's existing 15-minute timer starts one when none is due-and-done, retrying a failure after an hour and alerting staff. Restore refuses a target that already holds data unless forced. Secrets are deliberately outside the archive.
+
+## Roles and permissions
+
+Roles are defined in code and stored in `role_permissions`. A Super Administrator can propose a role's permission set; a different Super Administrator approves it; the audit trail records exactly what was added and removed and holders of the role are told. Authorities that only the Super Administrator holds by default are reserved and cannot be granted elsewhere, the Super Administrator role is locked to everything, and the seeder grants a default only the first time it sees it (`rbac.granted_defaults`), so a deliberate removal survives restarts while a permission introduced by a later release is still granted as designed.
+
+## Settlement without a partner, and statement import
+
+With no payment partner the settlement is **manual**: customers pay into the safeguarding account quoting their deposit reference (or in cash), staff verify, and bank or mobile payouts wait in a staff queue until someone pays from the bank and records the bank's reference with their PIN (`processManualPayout`). Nothing invents the bank's side: finance uploads the bank's CSV statement (`services/statementImport.ts` copes with comma, semicolon and tab, several date and amount layouts, and skips lines already imported) and `autoMatch` finds the Tatmaq reference inside each narrative however the bank spaced it. What is left over is a real exception.
+
+## Settlement monitoring
+
+`settlementReport` compares, per channel and day, what the ledger says was collected and paid out with the net movement on the partner statement lines, lists payouts waiting and failed, and restates whether customer money is fully backed. Statement lines are matched to ledger entries automatically in the end-of-day run; only real exceptions remain for a person.
+
+## Workflows
+
+* **Deposit**: customer declares → system verifies against the channel (or staff verify) → above a threshold a second person approves → credited with a ledger entry. Customers cannot credit themselves.
+* **Withdrawal**: limits and charges previewed → PIN (+ code above a threshold) → funds placed on **hold** → approval if large → payout (electronic: through the channel adapter; cash: handed over against the customer's typed acknowledgement and the officer's PIN) → hold captured and ledger posted. Failure releases the hold.
+* **Transfer**: recipient looked up by account number and shown by name → preview → PIN (+ code) → one atomic ledger entry. Charges per the tariff (internal transfers are free).
+* **Savings and interest**: daily accrual per account into a sub-ledger (`ACCRUED`), month-end draft **interest run**, approved by a second person (`APPROVED`), paid with PIN (`PAID`). The three states are kept distinct on the customer's screen. Fixed deposits lock until maturity, pay out at maturity, and forfeit interest on early closure.
+* **Loans**: application with a live quote and eligibility checks → credit review → decision (a different person) → agreement PDF → customer e-signs with typed name + PIN (the document hash is recorded) → payout from own funds → reducing-balance schedule → daily accrual, arrears buckets and provisioning → repayment, early settlement (interest only to the settlement day) or approved write-off.
+* **Cards**: request (virtual instantly, physical after approval) → activate with last four + PIN → freeze/unfreeze, limits, report lost. In simulation an authorisation endpoint stands in for the issuer.
+
+## End-of-day engine and the simulation clock
+
+`services/eod.ts` closes one business day: accrue interest, mature fixed deposits, loan accruals and overdue handling and provisioning, month-end interest runs and fees, automatic statement matching, then the safeguarding sweep. It runs under an advisory lock and never twice for the same date. In simulation the business date is a setting that follows the real calendar (a timer catches up) and can be advanced by staff to see months of behaviour in seconds. In live operation the date follows the calendar and the advance tools do not exist.
+
+## Adapters
+
+`adapters/index.ts` defines three seams: payment channel, messaging (SMS/email) and card issuer, and each answers according to the mode. In SIMULATION they write to the database (`outbox_messages`, `channel_statement_lines`) so everything is observable. Online, messaging goes to SMTP and Twilio, settlement is manual, and cards are off until an issuer is connected. A partner integration is a new class selected there, and `services/gate.ts` reports the checklist for going live.
+
+## Frontend
+
+React 19, Vite, Tailwind, React Router 7, TanStack Query, Recharts. `App.tsx` holds the route tree and guards: signed-out visitors go to sign-in, staff and customers are kept in their own areas, applicants who are not yet approved see only their application, documents, profile and security pages, and a forced step asks for a new password (staff with a temporary one) and then a transaction PIN. The admin portal and charts are lazy-loaded, so customers on mobile data download about 150 kB (gzipped) rather than the whole app. Every money request goes through `StepUpModal`, which handles PIN, the one-time code step and idempotency in one place.
+
+## Verification
+
+* `server/tests`: 142 tests against a real PostgreSQL database cover the modes and the database rules around them (the one-way mode, the SETUP money lock at service and trigger level, the two-person go-live and its evidence checks, upgrading a pre-modes database), first-run setup of an empty database and every reason a deployment refuses to serve, authenticator sign-in (RFC 6238 test vectors, single-use codes, recovery codes, lockout, reset), real emails against a stand-in mail server (post-commit sending, masking, retries), concurrent migrations, documents stored in the database, shared rate limits, the daily job, bank statement parsing and import, manual payouts, published legal wording, cookie attributes, and, as before, ledger immutability and balance rules, the banking flows and their limits, loan maths (to the cent), lending policy, interest methods with hand-worked figures, overdrafts (including that own cash funds them and the books still balance), role changes, generated documents, encrypted backups (including a restore drill that rewinds the database, and detection of a single altered byte), reports, and the HTTP layer (CSRF, idempotency, permissions).
+* `e2e/`: 189 checks drive the real UI of the demo with Playwright, and `e2e/online.mjs` (64 checks) drives the single-file production bundle against an empty database from first-run setup to live money. The demo checks cover: every page as customer and as staff, all 14 reports, both dashboards against the blueprint, money flows including the one-time code step, onboarding an applicant, a loan from application to payout with four different people, an overdraft raised by one person and approved by another, a backup taken and checked, a role change approved by a second Super Administrator, registration, password reset, and phone-sized layouts with an overflow check.
+
+## Known limits
+
+* The production build has been run from a clean directory against PostgreSQL and driven through a browser, but not on Vercel or Supabase themselves (the build environment had no access to them). The first deployment may need small adjustments; DEPLOY.md's troubleshooting table covers the likely ones.
+* No real payment partner, card issuer or SMS provider has been integrated or tested. Email goes through SMTP (tested against a stand-in mail server) and SMS through Twilio's API (not exercised against Twilio).
+* The application's database traffic was also run through a transaction-mode PgBouncer (the same pooling mode as Supabase's) and the suite passed, except the backup restore drill, which needs a direct connection by design.
+* There is no automated front-end unit test suite; the browser scripts are smoke tests, not a full regression suite.
+* Rate and limit values are policy inputs from planning, not approved policy. The Reserve Bank rules built into `services/fees.ts` (`RBZ_RULES`) were researched during this project; confirm them against current directives before relying on them.
+* Single-region, single-database deployment. Backups, disaster recovery, monitoring and an independent security review are go-live items (see `go-live-checklist.md`).

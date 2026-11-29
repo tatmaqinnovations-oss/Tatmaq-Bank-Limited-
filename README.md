@@ -54,7 +54,7 @@ For development run `npm run dev:server` and `npm run dev:client` (Vite on :5173
 |---|---|
 | `npm start` | The long-running server: applies pending database updates, serves the API and the web app, runs the nightly job and backups on a timer |
 | `npm run build` | Builds the web app into `client/dist` |
-| `npm run build:api` | Bundles the whole server and the SQL migrations into one file, `api/[...path].mjs`, which Vercel runs as a function |
+| `npm run build:api` | Bundles the whole server and the SQL migrations into one file, `api/index.mjs`, which Vercel runs as a function (`vercel.json` sends every `/api/...` request to it) |
 | `npm run build:vercel` | What Vercel runs: web app, server bundle, then `prepare:database` (production builds only) |
 | `npm run preview:vercel` | Serves the production build locally, the way Vercel serves it |
 | `npm run keys` | Prints fresh random values for every secret |
@@ -95,7 +95,7 @@ Roles: Super Administrator, Banking Administrator, Finance Officer / Accountant,
 ## Layout
 
 ```
-api/[...path].mjs   the generated single-file server that Vercel runs (committed on purpose; rebuild with npm run build:api)
+api/index.mjs       the generated single-file server that Vercel runs (committed on purpose; rebuild with npm run build:api)
 server/src/
   db/               connection and TLS, migrations (embedded in the bundle), row level security hardening
   services/         banking logic: ledger, deposits, withdrawals, transfers, interest, loans, fund, reports, gate, go-live, TOTP, statement import...

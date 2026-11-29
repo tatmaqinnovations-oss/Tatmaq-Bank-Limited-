@@ -6,7 +6,7 @@
 .vercelignore
 DEPLOY.md
 README.md
-api/[...path].mjs
+api/index.mjs
 client/index.html
 client/postcss.config.js
 client/public/favicon.svg

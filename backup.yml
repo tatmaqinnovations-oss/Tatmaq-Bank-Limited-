@@ -1,0 +1,54 @@
+name: Backups
+
+# Encrypted database backups, because a serverless host has no disk and no pg_dump. Each run dumps the database, seals it with
+# BACKUP_ENCRYPTION_KEY (AES-256-GCM), proves the file can be restored, records the run in Tatmaq (System health shows it) and keeps the
+# encrypted file as a workflow artifact. Use a PRIVATE repository: the files are encrypted, but there is no reason to publish them.
+#
+# Secrets to add under Settings > Secrets and variables > Actions:
+#   DATABASE_URL, DATABASE_SESSION_URL   the Supabase connection strings (Session pooler for DATABASE_SESSION_URL)
+#   BACKUP_ENCRYPTION_KEY                the same value as on Vercel
+# Optional variable: BACKUP_RETENTION_DAYS (default 30).
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_SESSION_URL: ${{ secrets.DATABASE_SESSION_URL }}
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      DATABASE_SSL: require
+    steps:
+      - name: Check the secrets exist
+        run: |
+          for name in DATABASE_URL BACKUP_ENCRYPTION_KEY; do
+            if [ -z "${!name}" ]; then echo "The $name secret is not set (Settings > Secrets and variables > Actions)."; exit 1; fi
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install the PostgreSQL 17 client (it can dump servers running 15, 16 or 17)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: Back up, seal and verify
+        run: npm run backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tatmaq-backup-${{ github.run_id }}
+          path: backups/*.tar.enc
+          if-no-files-found: error
+          retention-days: ${{ vars.BACKUP_RETENTION_DAYS || 30 }}
