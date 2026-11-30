@@ -46,11 +46,16 @@ export async function purgeRateLimits(): Promise<number> {
   return (await pool.query(`DELETE FROM rate_limits WHERE reset_at < now() - interval '1 hour'`)).rowCount ?? 0;
 }
 
-/** `shared: false` keeps counters in memory, for endpoints that must work before the database exists. */
-export const limiter = (name: string, limit: number, windowMs = 15 * 60_000, message = 'Too many attempts. Please wait a few minutes and try again.', opts: { shared?: boolean } = {}) =>
+/**
+ * `shared: false` keeps counters in memory, for endpoints that must work before the database exists. `failuresOnly` counts only the attempts that
+ * fail: that is what stops guessing, while a branch where many staff sign in from one address on a busy morning is never locked out by
+ * successful sign-ins. (Each account is also locked after repeated wrong passwords, in the database.)
+ */
+export const limiter = (name: string, limit: number, windowMs = 15 * 60_000, message = 'Too many attempts. Please wait a few minutes and try again.', opts: { shared?: boolean; failuresOnly?: boolean } = {}) =>
   rateLimit({
     windowMs,
     limit,
+    skipSuccessfulRequests: !!opts.failuresOnly,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     validate: { trustProxy: false, xForwardedForHeader: false },

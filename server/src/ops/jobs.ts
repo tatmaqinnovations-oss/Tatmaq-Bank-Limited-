@@ -4,12 +4,14 @@ import { purgeRateLimits } from '../http/ratelimit';
 import { todayCAT } from '../lib/dates';
 import { catchUpToToday } from '../services/eod';
 import { getBusinessDate } from '../services/settings';
+import { complaintReminders } from '../services/complaints';
 
 export interface DailyResult {
   rolledDays: number;
   businessDate: string;
   outbox: { sent: number; failed: number };
   cleaned: { sessions: number; codes: number; rateLimits: number };
+  complaints: { open: number; overdue: number; dueSoon: number; unassigned: number; holdingUpdates: number };
 }
 
 async function housekeeping(): Promise<DailyResult['cleaned']> {
@@ -29,7 +31,8 @@ export async function runDailyJobs(trigger: 'CRON' | 'TIMER' | 'MANUAL'): Promis
     const rolledDays = await catchUpToToday();
     const outbox = await retryOutbox();
     const cleaned = await housekeeping();
-    const result = { rolledDays, businessDate: await getBusinessDate(pool), outbox, cleaned };
+    const complaints = await complaintReminders(pool);
+    const result = { rolledDays, businessDate: await getBusinessDate(pool), outbox, cleaned, complaints };
     await query(pool, `UPDATE job_runs SET finished_at = now(), ok = TRUE, detail = $2::jsonb WHERE id = $1`, [run!.id, JSON.stringify({ trigger, ...result })]);
     return result;
   } catch (err: any) {

@@ -2,6 +2,7 @@ import { Db } from '../db/pool';
 import { sha256 } from '../lib/crypto';
 import { buildLegal, LEGAL_APPROVED_STATUS, LEGAL_STATUS, LegalDocument, LegalSection, TERMS_VERSION } from '../content/legal';
 import { getMode, getSetting } from './settings';
+import { institutionInfo } from './institution';
 
 type Gate = Awaited<ReturnType<typeof getSetting<'regulatory.gate'>>>;
 
@@ -29,7 +30,10 @@ export async function currentLegal(db: Db): Promise<{ terms: LegalDocument; priv
   const mode = await getMode(db);
   const g = await getSetting(db, 'regulatory.gate');
   const pub = await publishedLegal(db);
-  if (!pub) return buildLegal({ mode, approved: termsApproved(g, TERMS_VERSION) });
+  if (!pub) {
+    const i = await institutionInfo(db);
+    return buildLegal({ mode, approved: termsApproved(g, TERMS_VERSION), institution: { ...i, licence: i.licence ? { description: i.licence.description, reference: i.licence.reference } : null } });
+  }
   const status = termsApproved(g, pub.version) ? LEGAL_APPROVED_STATUS : LEGAL_STATUS;
   return {
     terms: { slug: 'terms', title: 'Customer terms and conditions', version: pub.version, status, intro: pub.terms.intro, sections: pub.terms.sections },

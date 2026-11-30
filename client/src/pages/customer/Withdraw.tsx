@@ -94,6 +94,7 @@ export function WithdrawPage() {
                 {lim && (
                   <div className="rounded-xl bg-ink-50 p-3 text-xs text-ink-500">
                     <p className="mb-1 font-bold text-ink-700">Your limits ({lim.currency})</p>
+                    {lim.minWithdrawal > 0 && <p>Smallest withdrawal: {fmtMoney(lim.minWithdrawal, lim.currency)}, unless you take out everything in the account</p>}
                     <p>Today: {fmtMoney(Math.max(0, lim.dailyWithdrawal - lim.usedWithdrawal.today), lim.currency)} left of {fmtMoney(lim.dailyWithdrawal, lim.currency)}</p>
                     <p>This month: {fmtMoney(Math.max(0, lim.monthlyWithdrawal - lim.usedWithdrawal.month), lim.currency)} left of {fmtMoney(lim.monthlyWithdrawal, lim.currency)}</p>
                   </div>

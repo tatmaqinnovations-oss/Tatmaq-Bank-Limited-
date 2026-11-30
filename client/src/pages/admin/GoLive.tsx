@@ -103,9 +103,11 @@ const FIELD_GROUPS: Array<{ title: string; fields: Array<[string, string, 'text'
   { title: 'Licence or partner', fields: [['licenceReference', 'Licence or registration number', 'text'], ['licenceIssuedOn', 'Issued on', 'date'], ['licenceExpiresOn', 'Expires on', 'date'], ['partnerName', 'Licensed partner (if one holds the licence)', 'text'], ['partnerAgreementDate', 'Partner agreement date', 'date'], ['dpcMembershipReference', 'Deposit Protection Corporation reference', 'text']] },
   { title: 'Legal advice', fields: [['legalAdviceReference', 'Reference of the written legal advice', 'text']] },
   { title: 'Safeguarding account for customer money', fields: [['safeguardingBank', 'Bank', 'text'], ['safeguardingAccountName', 'Account name', 'text'], ['safeguardingAccountNumber', 'Account number', 'text'], ['safeguardingLetterReference', 'Bank letter confirming it is held for customers', 'text']] },
+  { title: 'Data protection (POTRAZ)', fields: [['dataControllerLicence', 'POTRAZ data controller licence number', 'text'], ['dataProtectionOfficer', 'Data Protection Officer (full name)', 'text']] },
+  { title: 'Card payments', fields: [['paymentAuthorisationReference', 'Reserve Bank authorisation of the QR card as a payment instrument (reference)', 'text']] },
   { title: 'Compliance', fields: [['amlOfficerName', 'AML/CFT officer', 'text'], ['securityReviewReference', 'Security review reference (advised)', 'text'], ['backupDrillOn', 'Date a backup restore was proven', 'date']] },
 ];
-const BOOLEANS: Array<[string, string]> = [['amlOfficerAppointed', 'The AML/CFT officer has been appointed'], ['amlPolicyApproved', 'The AML/CFT policy is approved'], ['tariffReviewed', 'I have reviewed the products, charges and limits and approve them']];
+const BOOLEANS: Array<[string, string]> = [['amlOfficerAppointed', 'The AML/CFT officer has been appointed'], ['amlPolicyApproved', 'The AML/CFT policy is approved'], ['tariffReviewed', 'I have reviewed the products, charges and limits and approve them'], ['taxReviewed', 'An accountant has confirmed how the transfer tax (IMTT), tax on savings interest and VAT on fees apply to Tatmaq, and the settings match']];
 
 function Evidence({ gate, types, editable }: { gate: any; types: Array<{ code: string; label: string }>; editable: boolean }) {
   const [f, setF] = useState<Record<string, any>>({});

@@ -11,7 +11,9 @@ import { hasAdmin } from '../../services/setup';
 import { listLoanProducts } from '../../services/loans';
 import { listProducts } from '../../services/products';
 import { RBZ_RULES } from '../../services/fees';
-import { getBusinessDate, isSimulation } from '../../services/settings';
+import { getBusinessDate, getSetting, isSimulation } from '../../services/settings';
+import { institutionInfo } from '../../services/institution';
+import { quoteLoan } from '../../lib/loanMath';
 import { challengeUserId } from '../../services/auth';
 import { legalPdf } from '../../services/forms';
 import { notFound } from '../../lib/errors';
@@ -42,6 +44,7 @@ export const publicConfig: RequestHandler = async (_req, res) => {
     registrationOpen: await registrationOpen(pool),
     // Without an SMS provider the one-time codes arrive by email, so registration must collect one.
     emailRequired: !adapters.messaging.channels.SMS,
+    institution: await institutionInfo(pool),
     features: { moneyMovement: mode !== 'SETUP', cards: adapters.cards.available, qrPayments: await cardPaymentsOpen(pool), loans: mode === 'SETUP' ? false : await canLend(pool) },
     notice: sim
       ? 'SIMULATION MODE: balances, deposits, loans, interest and cards in this system are simulated. No real money moves and no real deposits are taken. Real banking starts only through an authorised structure or licensed partners.'
@@ -57,13 +60,23 @@ publicRouter.get('/tariff', async (_req, res) => {
   const [savings, loans, fees, levies, limits] = await Promise.all([
     listProducts(pool, { activeOnly: true }),
     listLoanProducts(pool, true),
-    query<any>(pool, `SELECT code, name, applies_to, currency, calc, flat_amount, percent_bps, free_per_month, exempt_amount_up_to, basis_note FROM fee_schedule WHERE active ORDER BY currency, applies_to, code`),
+    query<any>(pool, `SELECT code, name, applies_to, currency, calc, flat_amount, percent_bps, max_amount, free_per_month, exempt_amount_up_to, basis_note FROM fee_schedule WHERE active ORDER BY currency, applies_to, code`),
     query<any>(pool, `SELECT code, name, currency, percent_bps, enabled, basis_note FROM levies ORDER BY currency, code`),
-    query<any>(pool, `SELECT tier, currency, max_balance, per_txn_limit, daily_withdrawal, monthly_withdrawal, otp_threshold FROM limit_policies ORDER BY currency, tier`),
+    query<any>(pool, `SELECT tier, currency, max_balance, per_txn_limit, daily_withdrawal, monthly_withdrawal, min_withdrawal, otp_threshold FROM limit_policies ORDER BY currency, tier`),
   ]);
+  const ceiling = await getSetting(pool, 'lending.max_effective_monthly_bps');
+  // The all-in cost: interest and the admin fee together as one monthly rate, which is what the Reserve Bank's ceiling applies to.
+  const loansWithCost = loans.map((l) => {
+    const probe = Math.max(l.minAmount, 10_000);
+    const cost = [l.minTermMonths, l.maxTermMonths].map((t) => quoteLoan({ principal: probe, termMonths: t, monthlyRateBps: l.monthlyRateBps, adminFeeBps: l.adminFeeBps, repaymentDay: 25, disbursementDate: '2026-01-01' }).allInMonthlyBps);
+    return { ...l, allInFromBps: Math.min(...cost), allInToBps: Math.max(...cost) };
+  });
   res.json({
-    savings, loans, fees, levies, limits,
-    rules: { withdrawalFeeMaxBps: RBZ_RULES.withdrawalFeeMaxBps, note: 'Cash deposits and balance enquiries are free. Withdrawals cost at most 2% and the first transactions of US$5 or less are free (RBZ 2026 directive).' },
+    savings, loans: loansWithCost, fees, levies, limits, lendingCeilingBps: ceiling, interestTax: await getSetting(pool, 'tax.interest_withholding'),
+    rules: {
+      withdrawalFeeMaxBps: RBZ_RULES.withdrawalFeeMaxBps, retailPaymentFeeMaxBps: RBZ_RULES.retailPaymentFeeMaxBps,
+      note: 'Cash deposits and balance enquiries are free. Withdrawals cost at most 2%, and card payments at a merchant at most 1.5% (never more than US$20). Transactions of US$5 or less are free (RBZ 2026 directive). On a loan, interest and every fee together never exceed 10% a month.',
+    },
   });
 });
 

@@ -1,5 +1,5 @@
 import { Db, one, pool, query, withTx } from '../db/pool';
-import { Currency } from '../lib/money';
+import { Currency, formatMinor } from '../lib/money';
 import { conflict, forbidden, notFound, unprocessable, AppError } from '../lib/errors';
 import { nextLoanReference, nextRef } from '../lib/ids';
 import { addDays, daysBetween } from '../lib/dates';
@@ -62,7 +62,7 @@ export interface ApplicationInput {
   documentIds?: number[];
 }
 
-const usd = (n: number, c: Currency) => `${(n / 100).toFixed(2)} ${c}`;
+const usd = (n: number, c: Currency) => formatMinor(n, c);
 
 /** The customer's lending history: what is active, how much is repaid and whether the last instalments were on time. */
 export async function loanHistory(db: Db, customerId: number) {
@@ -99,6 +99,8 @@ export async function assessApplication(db: Db, customerId: number, input: Appli
   add('KYC_TIER', `Verification level is ${product.requiredKycTier} or higher`, (TIER_RANK[customer.kyc_tier] ?? 0) >= (TIER_RANK[product.requiredKycTier] ?? 9) && customer.kyc_status === 'VERIFIED', `Customer is ${customer.kyc_tier} (${customer.kyc_status})`);
   add('EMPLOYMENT', 'In current job for at least 6 months', (input.monthsEmployed ?? 0) >= 6, `${input.monthsEmployed ?? 0} months declared`);
   add('AMOUNT_MIN', 'Amount meets the product minimum', input.amount >= product.minAmount, `Minimum is ${usd(product.minAmount, cur)}`);
+  const ceiling = await getSetting(db, 'lending.max_effective_monthly_bps');
+  add('PRICE_CEILING', `Cost is within the Reserve Bank ceiling of ${(ceiling / 100).toFixed(0)}% a month`, quote.allInMonthlyBps <= ceiling, `Interest and the admin fee together come to ${(quote.allInMonthlyBps / 100).toFixed(2)}% a month`);
 
   const first = !history.everBorrowed;
   const byMultiple = Math.floor((input.netMonthlyIncome * (first ? product.firstMultipleX100 : product.repeatMultipleX100)) / 100);
@@ -252,7 +254,7 @@ async function agreementFor(tx: Db, app: any, signature: { typedName: string; si
   return renderLoanAgreement({
     reference: `AGR-${app.reference}`, loanReference, customerName: customer.full_name, customerNumber: customer.customer_number, nationalId: customer.national_id, address: customer.address,
     productName: product.name, currency: app.currency, principal: q.principal, termMonths: q.termMonths, monthlyRateBps: q.monthlyRateBps, adminFee: q.adminFee, instalment: q.instalment,
-    totalInterest: q.totalInterest, totalRepayable: q.totalRepayable, totalCost: q.totalCost, aprBps: q.aprBps, firstDueDate: q.firstDueDate, maturityDate: q.maturityDate,
+    totalInterest: q.totalInterest, totalRepayable: q.totalRepayable, totalCost: q.totalCost, aprBps: q.aprBps, allInMonthlyBps: q.allInMonthlyBps, firstDueDate: q.firstDueDate, maturityDate: q.maturityDate,
     repaymentDay: app.repayment_day, schedule: q.schedule, signature, simulated: app.is_simulated, generatedAt: new Date(),
   });
 }

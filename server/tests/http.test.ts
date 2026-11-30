@@ -115,7 +115,7 @@ describe('HTTP API', () => {
     expect(second.headers.get('idempotent-replay')).toBe('true');
     expect(second.data.reference).toBe(first.data.reference);
     const bal = await c.call('GET', `/api/me/accounts/${alice.account.id}`);
-    expect(bal.data.account.ledger).toBe(50_000 - 2_500);
+    expect(bal.data.account.ledger).toBe(50_000 - 2_500 - 25); // charged once, not twice: US$25.00 plus the 1% fee
     // Same key, different request: refused.
     const reused = await c.call('POST', '/api/me/transfers', { ...body, amount: 3_000 }, { idem: key });
     expect(reused.status).toBe(422);

@@ -33,7 +33,9 @@ export function QuoteCard({ quote, currency }: { quote: any; currency: 'USD' | '
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-sm">
         <div><p className="text-xs text-brand-100">Interest</p><b className="tabular-nums">{fmtMoney(quote.totalInterest, currency)}</b></div>
         <div><p className="text-xs text-brand-100">Admin fee</p><b className="tabular-nums">{fmtMoney(quote.adminFee, currency)}</b></div>
+        {quote.totalCost !== undefined ? <div><p className="text-xs text-brand-100">Cost of credit</p><b className="tabular-nums">{fmtMoney(quote.totalCost, currency)}</b><p className="text-[11px] text-brand-100/80">interest and fee together</p></div> : null}
         <div><p className="text-xs text-brand-100">Total you repay</p><b className="tabular-nums">{fmtMoney(quote.totalRepayable, currency)}</b></div>
+        {quote.allInMonthlyBps ? <div><p className="text-xs text-brand-100">Full cost each month</p><b className="tabular-nums" data-testid="all-in-monthly">{pct(quote.allInMonthlyBps)}</b><p className="text-[11px] text-brand-100/80">interest and fee together</p></div> : null}
         <div><p className="text-xs text-brand-100">Yearly cost (APR)</p><b className="tabular-nums">{pct(quote.aprBps)}</b></div>
       </div>
     </div>

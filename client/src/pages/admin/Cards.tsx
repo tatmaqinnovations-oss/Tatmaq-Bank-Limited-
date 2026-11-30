@@ -31,7 +31,7 @@ function PaymentsSwitch() {
       <Modal open={asking} onClose={() => setAsking(false)} title="Switch on QR card payments" footer={<><Button variant="ghost" onClick={() => setAsking(false)}>Cancel</Button><Button loading={change.busy} disabled={!sure} onClick={() => change.run(true)}>Switch on</Button></>}>
         <div className="space-y-4">
           <Banner tone="warn">This lets customers pay approved merchants with their Tatmaq QR card. Each merchant still has to be approved one by one on their customer page.</Banner>
-          <Checkbox checked={sure} onChange={setSure}>I confirm that QR card payments are permitted under Tatmaq's licence and that Tatmaq's lawyers have reviewed this product.</Checkbox>
+          <Checkbox checked={sure} onChange={setSure}>I confirm that QR card payments are permitted under Tatmaq's licence, that Tatmaq's lawyers have reviewed this product, and that the Reserve Bank has authorised the card as a payment instrument (its reference is recorded under Go live).</Checkbox>
           <p className="text-xs text-ink-400">Your name and this confirmation are recorded in the audit trail.</p>
         </div>
       </Modal>

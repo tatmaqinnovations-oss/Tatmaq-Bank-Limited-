@@ -30,6 +30,16 @@ export interface PublicConfig {
   registrationOpen: boolean;
   /** Without an SMS provider one-time codes arrive by email, so registration must collect an address. */
   emailRequired: boolean;
+  /** Who Tatmaq is, as far as the go-live record says so. A licence, deposit protection and contact details appear only once they are recorded. */
+  institution: {
+    legalName: string;
+    licence: { type: string; description: string; reference: string } | null;
+    depositProtection: boolean;
+    depositsKeptApart: boolean;
+    contact: { email: string | null; phone: string | null; address: string | null; hours: string | null; whatsapp: string | null };
+    dataProtectionOfficer: string | null;
+    dataControllerLicence: string | null;
+  };
   features: { moneyMovement: boolean; cards: boolean; /** QR card payments are switched on and customer money is open. */ qrPayments: boolean; loans: boolean };
   adapters: { payments: { settlement: 'SIMULATED' | 'MANUAL' | 'PARTNER'; name: string }; messaging: { name: string } };
   demo: { password: string; pin: string; customers: Array<{ label: string; identifier: string }>; staff: Array<{ label: string; identifier: string }> } | null;

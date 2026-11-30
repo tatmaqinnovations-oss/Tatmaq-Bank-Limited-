@@ -3,13 +3,14 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity, ArrowDownToLine, ArrowUpFromLine, Banknote, Bell, BookOpen, Building2, ChartColumn, ClipboardCheck, CreditCard, FileText, FlaskConical, HandCoins, HeartPulse, History, House, IdCard, LayoutDashboard,
-  Lock, LogOut, Menu, MessageSquare, PiggyBank, Receipt, Rocket, Scale, ScanLine, ScrollText, Send, Settings, ShieldCheck, Siren, Smartphone, UserCog, Users, Vault, X,
+  LifeBuoy, Lock, LogOut, Menu, MessageSquare, PiggyBank, Receipt, Rocket, Scale, ScanLine, ScrollText, Send, Settings, ShieldCheck, Siren, Smartphone, TrendingUp, UserCog, Users, Vault, X,
 } from 'lucide-react';
 import { get } from '../lib/api';
 import { fmtDate, timeAgo } from '../lib/format';
 import { useAuth } from '../state/auth';
 import { Avatar, Badge, Loading, Logo, cx } from './ui';
 import { DisplayPicker } from './DisplayToggle';
+import { PublicFooter } from './PublicFooter';
 
 /**
  * A strip across the top that says which kind of installation this is: a demo (SIMULATION), or a real one that is not yet allowed to move
@@ -105,6 +106,7 @@ const CUSTOMER_NAV = [
   { to: '/app/transactions', label: 'Transactions', icon: History },
   { to: '/app/statements', label: 'Statements', icon: FileText },
   { to: '/app/documents', label: 'Documents', icon: ScrollText },
+  { to: '/app/complaints', label: 'Help and complaints', icon: LifeBuoy },
   { to: '/app/profile', label: 'Profile', icon: IdCard },
   { to: '/app/security', label: 'Security', icon: ShieldCheck },
 ];
@@ -207,7 +209,7 @@ export function MorePage() {
 interface NavItem { to: string; label: string; icon: typeof House; perm?: string[]; badge?: string; end?: boolean; simulation?: boolean }
 const ADMIN_NAV: Array<{ group: string; items: NavItem[] }> = [
   { group: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true, perm: ['reports.view'] }, { to: '/admin/approvals', label: 'Approvals', icon: ClipboardCheck, badge: 'approvals', perm: ['approvals.view'] }] },
-  { group: 'Customers', items: [{ to: '/admin/customers', label: 'Customers', icon: Users, badge: 'customerApplications', perm: ['customers.view'] }, { to: '/admin/cards', label: 'Cards', icon: CreditCard, badge: 'cards', perm: ['cards.view'] }] },
+  { group: 'Customers', items: [{ to: '/admin/customers', label: 'Customers', icon: Users, badge: 'customerApplications', perm: ['customers.view'] }, { to: '/admin/cards', label: 'Cards', icon: CreditCard, badge: 'cards', perm: ['cards.view'] }, { to: '/admin/complaints', label: 'Complaints', icon: LifeBuoy, badge: 'complaints', perm: ['complaints.view', 'complaints.manage'] }] },
   { group: 'Banking', items: [
     { to: '/admin/deposits', label: 'Deposits', icon: ArrowDownToLine, badge: 'deposits', perm: ['deposits.view'] },
     { to: '/admin/withdrawals', label: 'Withdrawals', icon: ArrowUpFromLine, badge: 'withdrawals', perm: ['withdrawals.view'] },
@@ -220,6 +222,7 @@ const ADMIN_NAV: Array<{ group: string; items: NavItem[] }> = [
   ] },
   { group: 'Control', items: [
     { to: '/admin/charges', label: 'Charges & limits', icon: Banknote, perm: ['fees.manage', 'limits.manage', 'reports.view', 'settings.manage'] },
+    { to: '/admin/pricing', label: 'Pricing & profit', icon: TrendingUp, perm: ['fees.manage', 'settings.manage', 'reports.view'] },
     { to: '/admin/reports', label: 'Reports', icon: ChartColumn, perm: ['reports.view'] },
     { to: '/admin/reconciliation', label: 'Reconciliation', icon: Scale, badge: 'reconciliationItems', perm: ['reconciliation.manage', 'reports.view'] },
     { to: '/admin/compliance', label: 'Compliance', icon: Siren, badge: 'suspiciousAlerts', perm: ['compliance.view'] },
@@ -299,21 +302,23 @@ export function AdminLayout() {
   );
 }
 
-export function PublicShell({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/** `narrow` suits a form, `reading` a long document, `wide` a table. The header and footer are the same on every public page and stay centred whatever the width. */
+export function PublicShell({ children, wide, size }: { children: ReactNode; wide?: boolean; size?: 'narrow' | 'reading' | 'wide' }) {
   const { config } = useAuth();
+  const width = size ?? (wide ? 'wide' : 'narrow');
   return (
-    <div className="min-h-dvh bg-ink-50">
+    <div className="flex min-h-dvh flex-col bg-ink-50">
       <ModeBanner />
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
         <Link to="/"><Logo /></Link>
         <nav className="flex items-center gap-1 text-sm font-semibold">
-          <Link to="/tariff" className="hidden rounded-lg px-3 py-2 text-ink-500 hover:bg-white sm:block">Rates & charges</Link>
+          <Link to="/tariff" className="hidden rounded-lg px-3 py-2 text-ink-500 hover:bg-white sm:block">Rates and charges</Link>
           <Link to="/login" className="rounded-lg px-3 py-2 text-ink-700 hover:bg-white">Sign in</Link>
           {config?.registrationOpen !== false && <Link to="/register" className="rounded-xl bg-brand-700 px-4 py-2 text-white hover:bg-brand-800">Open an account</Link>}
         </nav>
       </header>
-      <main className={cx('mx-auto px-4 pb-10', wide ? 'max-w-6xl' : 'max-w-xl')}>{children}</main>
-      <footer className="mx-auto flex max-w-6xl justify-center px-4 pb-10"><DisplayPicker /></footer>
+      <main className={cx('mx-auto w-full flex-1 px-4 pb-12', width === 'wide' ? 'max-w-6xl' : width === 'reading' ? 'max-w-3xl' : 'max-w-xl')}>{children}</main>
+      <PublicFooter tone="plain" />
     </div>
   );
 }

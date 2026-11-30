@@ -9,6 +9,8 @@ import { credit, debit, postEntry, PostingLine, reverseEntry } from './ledger';
 import { notify, notifyStaffWith } from './notifications';
 import { applyCustomerStatus } from './customers';
 import { FeeRow, validateFeeConfig } from './fees';
+import { loanPriceGuard, LoanProductChanges, withChanges } from './pricing';
+import { getSetting, setSetting } from './settings';
 
 /**
  * Maker-checker. A request is created by one person and can only be decided by a different person who holds the
@@ -202,12 +204,45 @@ registerApprovalType('LEVY_CHANGE', {
   },
 });
 
+registerApprovalType('INTEREST_TAX_CHANGE', {
+  createPermission: 'fees.manage',
+  decidePermission: 'settings.manage',
+  async execute(tx, req, approver, ctx) {
+    const p = req.payload as { enabled: boolean; rateBps: number; individualsOnly: boolean };
+    if (!Number.isInteger(p.rateBps) || p.rateBps < 0 || p.rateBps > 5000) throw badRequest('The rate must be between 0% and 50%', 'BAD_RATE');
+    const before = await getSetting(tx, 'tax.interest_withholding');
+    await setSetting(tx, 'tax.interest_withholding', { enabled: !!p.enabled, rateBps: p.rateBps, individualsOnly: !!p.individualsOnly }, approver.userId);
+    await audit(tx, { actor: approver, ctx, action: 'INTEREST_TAX_CHANGED', entityType: 'settings', entityId: 'tax.interest_withholding', summary: `Tax on savings interest ${p.enabled ? `switched on at ${p.rateBps / 100}%${p.individualsOnly ? ' for individuals' : ' for everyone'}` : 'switched off'}`, before, after: p });
+    return { enabled: p.enabled };
+  },
+});
+
+registerApprovalType('LOAN_PRODUCT_CHANGE', {
+  createPermission: 'loans.products',
+  decidePermission: 'settings.manage',
+  async execute(tx, req, approver, ctx) {
+    const p = req.payload as { code: string; changes: LoanProductChanges };
+    const before = await one<any>(tx, 'SELECT * FROM loan_products WHERE code = $1 FOR UPDATE', [p.code]);
+    if (!before) throw notFound('Loan product not found');
+    const next = withChanges(before, p.changes);
+    // Checked again here, since the ceiling or the cost assumptions may have changed since the request was raised.
+    const problems = next.active ? await loanPriceGuard(tx, next) : [];
+    if (problems.length) throw badRequest(problems.join(' '), 'PRICING_GUARD');
+    if (next.maxFirstAmount < next.minAmount) throw badRequest('The largest first loan cannot be smaller than the smallest loan', 'BAD_PRODUCT');
+    await query(tx, `UPDATE loan_products SET monthly_rate_bps=$2, admin_fee_bps=$3, min_amount=$4, max_first_amount=$5, min_term_months=$6, max_term_months=$7, active=$8, updated_at=now() WHERE code=$1`,
+      [p.code, next.monthlyRateBps, next.adminFeeBps, next.minAmount, next.maxFirstAmount, next.minTermMonths, next.maxTermMonths, next.active]);
+    await audit(tx, { actor: approver, ctx, action: 'LOAN_PRODUCT_CHANGED', entityType: 'loan_product', entityId: p.code, summary: `Loan product ${p.code}: ${next.monthlyRateBps / 100}% a month plus ${next.adminFeeBps / 100}% admin fee, ${next.minTermMonths} to ${next.maxTermMonths} months`,
+      before: { rateBps: before.monthly_rate_bps, feeBps: before.admin_fee_bps, minAmount: before.min_amount, active: before.active }, after: { rateBps: next.monthlyRateBps, feeBps: next.adminFeeBps, minAmount: next.minAmount, active: next.active } });
+    return { code: p.code };
+  },
+});
+
 registerApprovalType('LIMIT_CHANGE', {
   createPermission: 'limits.manage',
   decidePermission: 'settings.manage',
   async execute(tx, req, approver, ctx) {
     const p = req.payload as { tier: string; currency: Currency; values: Record<string, number> };
-    const cols: Record<string, string> = { maxBalance: 'max_balance', perTxn: 'per_txn_limit', dailyWithdrawal: 'daily_withdrawal', monthlyWithdrawal: 'monthly_withdrawal', dailyTransfer: 'daily_transfer', monthlyTransfer: 'monthly_transfer', otpThreshold: 'otp_threshold', approvalThreshold: 'approval_threshold' };
+    const cols: Record<string, string> = { maxBalance: 'max_balance', perTxn: 'per_txn_limit', dailyWithdrawal: 'daily_withdrawal', monthlyWithdrawal: 'monthly_withdrawal', minWithdrawal: 'min_withdrawal', dailyTransfer: 'daily_transfer', monthlyTransfer: 'monthly_transfer', otpThreshold: 'otp_threshold', approvalThreshold: 'approval_threshold' };
     const before = await one<any>(tx, 'SELECT * FROM limit_policies WHERE tier = $1 AND currency = $2 FOR UPDATE', [p.tier, p.currency]);
     if (!before) throw notFound('Limit policy not found');
     for (const [k, v] of Object.entries(p.values)) {

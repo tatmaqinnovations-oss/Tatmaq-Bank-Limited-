@@ -1,5 +1,5 @@
 import { Db, Tx, one, query } from '../db/pool';
-import { Currency, CURRENCIES } from '../lib/money';
+import { Currency, CURRENCIES, formatMinor } from '../lib/money';
 import { isMonthEnd, monthStart } from '../lib/dates';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { nextRef } from '../lib/ids';
@@ -9,6 +9,7 @@ import { sys } from './chart';
 import { credit, debit, postEntry } from './ledger';
 import { canOfferDepositInterest } from './gate';
 import { notify } from './notifications';
+import { getSetting } from './settings';
 
 const MICRO = 1_000_000n;
 
@@ -189,29 +190,37 @@ export async function payInterestRun(tx: Tx, runId: number, actor: Actor, ctx: R
   const payable = await sys(tx, '2200', run.currency);
   const items = await query<any>(
     tx,
-    `SELECT i.*, a.ledger_account_id, a.account_number, c.user_id FROM interest_run_items i JOIN accounts a ON a.id = i.account_id JOIN customers c ON c.id = a.customer_id WHERE i.run_id = $1 ORDER BY i.account_id`,
+    `SELECT i.*, a.ledger_account_id, a.account_number, c.user_id, c.type AS customer_type FROM interest_run_items i JOIN accounts a ON a.id = i.account_id JOIN customers c ON c.id = a.customer_id WHERE i.run_id = $1 ORDER BY i.account_id`,
     [runId],
   );
+  // Where the law makes us hold tax back from interest, the customer is paid the interest less the tax, and the tax is kept for the tax authority.
+  const wh = await getSetting(tx, 'tax.interest_withholding');
+  const taxPayable = await sys(tx, '2300', run.currency);
   let paidTotal = 0;
+  let taxTotal = 0;
   for (const it of items) {
     let entryId: number | null = null;
     if (it.payable > 0) {
+      const tax = wh.enabled && wh.rateBps > 0 && (!wh.individualsOnly || it.customer_type === 'INDIVIDUAL') ? Math.round((it.payable * wh.rateBps) / 10_000) : 0;
       const posted = await postEntry(tx, {
-        entryType: 'INTEREST_PAYMENT', description: `Interest ${run.period_start} to ${run.period_end}`, currency: run.currency, refPrefix: 'INT',
+        entryType: 'INTEREST_PAYMENT', description: tax > 0 ? `Interest ${run.period_start} to ${run.period_end} (${formatMinor(it.payable, run.currency)} less ${formatMinor(tax, run.currency)} tax withheld)` : `Interest ${run.period_start} to ${run.period_end}`,
+        currency: run.currency, refPrefix: 'INT',
         createdBy: run.created_by, approvedBy: actor.userId, sourceType: 'INTEREST_RUN', sourceId: runId, idempotencyKey: `interest:${runId}:${it.account_id}`,
-        lines: [debit(payable, it.payable), credit(it.ledger_account_id, it.payable)], metadata: { run: run.reference },
+        lines: [debit(payable, it.payable), credit(it.ledger_account_id, it.payable - tax), ...(tax > 0 ? [credit(taxPayable, tax, 'Tax withheld from interest')] : [])],
+        metadata: { run: run.reference, gross: it.payable, tax },
       });
       entryId = posted.id;
       paidTotal += it.payable;
-      await notify(tx, { userId: it.user_id, category: 'INTEREST', title: 'Interest credited', body: `${it.payable / 100} ${run.currency} interest was paid into account ${it.account_number} for ${run.period_start} to ${run.period_end}.`, sms: true });
+      taxTotal += tax;
+      await notify(tx, { userId: it.user_id, category: 'INTEREST', title: 'Interest credited', body: `${(it.payable - tax) / 100} ${run.currency} interest was paid into account ${it.account_number} for ${run.period_start} to ${run.period_end}${tax > 0 ? `, after ${tax / 100} ${run.currency} tax was withheld for the Zimbabwe Revenue Authority` : ''}.`, sms: true });
     }
     await query(tx, 'UPDATE interest_run_items SET journal_entry_id = $2 WHERE id = $1', [it.id, entryId]);
     await query(tx, `INSERT INTO interest_carry (account_id, carry_micro) VALUES ($1,$2) ON CONFLICT (account_id) DO UPDATE SET carry_micro = EXCLUDED.carry_micro`, [it.account_id, it.carry_micro]);
   }
   await query(tx, `UPDATE interest_accruals SET status = 'PAID' WHERE run_id = $1`, [runId]);
   await query(tx, `UPDATE interest_runs SET status = 'PAID', paid_by = $2, paid_at = now(), total_payable = $3 WHERE id = $1`, [runId, actor.userId, paidTotal]);
-  await audit(tx, { actor, ctx, action: 'INTEREST_RUN_PAID', entityType: 'interest_run', entityId: runId, summary: `Paid ${run.reference}: ${paidTotal / 100} ${run.currency} to ${items.length} accounts` });
-  return { paidTotal, accounts: items.length };
+  await audit(tx, { actor, ctx, action: 'INTEREST_RUN_PAID', entityType: 'interest_run', entityId: runId, summary: `Paid ${run.reference}: ${paidTotal / 100} ${run.currency} to ${items.length} accounts${taxTotal > 0 ? `, of which ${taxTotal / 100} ${run.currency} was withheld as tax for ZIMRA` : ''}` });
+  return { paidTotal, taxWithheld: taxTotal, accounts: items.length };
 }
 
 /** Per-account interest picture for statements and the savings screen. */

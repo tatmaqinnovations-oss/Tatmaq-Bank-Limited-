@@ -7,20 +7,22 @@ import { pool, one, query } from '../src/db/pool';
 import { createApp } from '../src/app';
 import { NO_CTX, Actor } from '../src/types';
 import { approveCard, activateCard, listCards, printCard, reportCardLost, requestCard, setCardFrozen, setCardLimits, staffView } from '../src/services/cards';
-import { acceptPayment, cardPaymentsStatus, lookupCard, maskName, merchantOverview, qrLimitsFor, setCardPaymentsEnabled, setMerchant } from '../src/services/qrpay';
+import { acceptMerchantTerms, acceptPayment, cardPaymentsStatus, lookupCard, maskName, merchantOverview, qrLimitsFor, setCardPaymentsEnabled, setMerchant } from '../src/services/qrpay';
 import { accountSnapshot } from '../src/services/ledger';
 import { RESERVED_PERMISSIONS, ROLES } from '../src/services/rbac';
 import { cardAddress, formatCardCode, newCardCode, parseCardCode } from '../src/lib/cardcode';
+import { TERMS_VERSION } from '../src/content/legal';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fitLine, renderQrCard } from '../src/services/pdf';
 import { Client } from './client';
-import { bootstrap, deposit, goLive, ledgerIsBalanced, makeCustomer, makeStaff, PIN } from './helpers';
+import { bootstrap, deposit, goLive, ledgerIsBalanced, makeCustomer, makeStaff, PIN, recordPaymentAuthorisation } from './helpers';
 
 const pay = (code: string, amount: number, merchant: Actor, extra: Record<string, unknown> = {}) => acceptPayment({ code, amount, pin: PIN, ...extra } as any, merchant, NO_CTX);
 const ledgerBalance = async (accountId: number) => (await accountSnapshot(pool, accountId)).ledger;
+const resetPin = () => query(pool, 'UPDATE users SET pin_failed = 0, pin_locked_until = NULL');
 const declined = (reason: string | RegExp) => ({ approved: false, reason: typeof reason === 'string' ? reason : expect.stringMatching(reason) });
 
 afterAll(async () => {
@@ -100,7 +102,6 @@ describe('Tatmaq QR cards in live operation', () => {
   let virtualCode = '';
 
   const cardRow = (id: number) => one<any>(pool, 'SELECT * FROM cards WHERE id = $1', [id]);
-  const resetPin = () => query(pool, 'UPDATE users SET pin_failed = 0, pin_locked_until = NULL');
   const qrToday = async () => Number((await one<{ n: string }>(pool, `SELECT COALESCE(SUM(amount), 0) AS n FROM transfers WHERE channel = 'QR_CARD' AND status = 'POSTED' AND card_id = $1`, [physical.id]))!.n);
 
   beforeAll(async () => {
@@ -176,9 +177,12 @@ describe('Tatmaq QR cards in live operation', () => {
       await expect(pay(code, 500, shop.actor)).rejects.toMatchObject({ code: 'CARD_PAYMENTS_OFF', status: 403 });
       await expect(setCardPaymentsEnabled(true, false, superAdmin, NO_CTX)).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
       expect(await cardPaymentsStatus(pool)).toMatchObject({ enabled: false, open: false, mode: 'PRODUCTION' });
+      // Confirming is not enough on its own: the Reserve Bank's authorisation of the card as a payment instrument must be on record too.
+      await expect(setCardPaymentsEnabled(true, true, superAdmin, NO_CTX)).rejects.toMatchObject({ code: 'AUTHORISATION_MISSING' });
+      await recordPaymentAuthorisation('RBZ/NPS/2026/0042');
       await setCardPaymentsEnabled(true, true, superAdmin, NO_CTX);
       expect(await cardPaymentsStatus(pool)).toMatchObject({ enabled: true, open: true });
-      expect(await one<any>(pool, `SELECT summary FROM audit_logs WHERE action = 'CARD_PAYMENTS_ENABLED'`)).toMatchObject({ summary: expect.stringContaining('permitted under Tatmaq') });
+      expect(await one<any>(pool, `SELECT summary FROM audit_logs WHERE action = 'CARD_PAYMENTS_ENABLED'`)).toMatchObject({ summary: expect.stringContaining('RBZ/NPS/2026/0042') });
     });
 
     it('lets only a customer a Super Administrator has approved accept payments', async () => {
@@ -186,12 +190,26 @@ describe('Tatmaq QR cards in live operation', () => {
       await expect(lookupCard(code, shop.actor)).rejects.toMatchObject({ code: 'NOT_A_MERCHANT' });
       expect(await merchantOverview(shop.actor)).toMatchObject({ merchant: false });
       await setMerchant(shop.customerId, true, 'Registered tuck shop, Mbare', superAdmin, NO_CTX);
-      expect(await merchantOverview(shop.actor)).toMatchObject({ merchant: true, open: true });
-      expect(await one<any>(pool, 'SELECT merchant_enabled, merchant_enabled_by FROM customers WHERE id = $1', [shop.customerId])).toMatchObject({ merchant_enabled: true, merchant_enabled_by: superAdmin.userId });
+      // Approved is not the same as taking part: the Reserve Bank's guidelines say a merchant must acknowledge the terms first, never automatically.
+      expect(await merchantOverview(shop.actor)).toMatchObject({ merchant: true, termsAccepted: false, open: false });
+      await expect(lookupCard(code, shop.actor)).rejects.toMatchObject({ code: 'MERCHANT_TERMS_NEEDED' });
+      await expect(pay(code, 500, shop.actor)).rejects.toMatchObject({ code: 'MERCHANT_TERMS_NEEDED' });
+      await expect(acceptMerchantTerms('0000', shop.actor, NO_CTX)).rejects.toMatchObject({ code: 'BAD_PIN' });
+      await resetPin();
+      await expect(acceptMerchantTerms(PIN, payer.actor, NO_CTX)).rejects.toMatchObject({ code: 'NOT_A_MERCHANT' }); // only an approved merchant can accept
+      await acceptMerchantTerms(PIN, shop.actor, NO_CTX);
+      expect(await merchantOverview(shop.actor)).toMatchObject({ merchant: true, termsAccepted: true, open: true });
+      expect(await one<any>(pool, 'SELECT merchant_enabled, merchant_enabled_by, merchant_terms_version, merchant_terms_hash FROM customers WHERE id = $1', [shop.customerId])).toMatchObject({ merchant_enabled: true, merchant_enabled_by: superAdmin.userId, merchant_terms_version: TERMS_VERSION, merchant_terms_hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(await one<any>(pool, `SELECT summary FROM audit_logs WHERE action = 'MERCHANT_TERMS_ACCEPTED'`)).toMatchObject({ summary: expect.stringContaining(TERMS_VERSION) });
+      // A new approval starts afresh, so the merchant confirms again.
+      await setMerchant(shop.customerId, false, 'Stocktake closure', superAdmin, NO_CTX);
+      await setMerchant(shop.customerId, true, 'Registered tuck shop, Mbare', superAdmin, NO_CTX);
+      expect(await merchantOverview(shop.actor)).toMatchObject({ merchant: true, termsAccepted: false });
+      await acceptMerchantTerms(PIN, shop.actor, NO_CTX);
     });
 
     it('tells a merchant who the cardholder is by first name and initial only, and nothing about a card that cannot be used', async () => {
-      expect(await lookupCard(formatCardCode(code), shop.actor)).toEqual({ code, holder: 'Tariro M.', currency: 'USD', last4: code.slice(-4) });
+      expect(await lookupCard(formatCardCode(code), shop.actor)).toEqual({ code, holder: 'Tariro M.', currency: 'USD', last4: code.slice(-4), quote: null });
       expect(await lookupCard(cardAddress('https://bank.example', code), shop.actor)).toMatchObject({ holder: 'Tariro M.' });
       for (const nope of [newCardCode(), 'not a code', '']) await expect(lookupCard(nope, shop.actor)).rejects.toMatchObject({ code: 'CARD_NOT_USABLE' });
     });
@@ -199,9 +217,10 @@ describe('Tatmaq QR cards in live operation', () => {
     it('takes a payment: the cardholder pays the merchant, the books balance, and both are told', async () => {
       const before = { payer: await ledgerBalance(payer.account.id), shop: await ledgerBalance(shop.account.id) };
       const out: any = await pay(code, 1_250, shop.actor, { reference: 'Receipt 0042' });
-      expect(out).toMatchObject({ approved: true, amount: 1_250, currency: 'USD', holder: 'Tariro M.', merchantName: 'Chipo Moyo' });
+      // The merchant pays Tatmaq's 1.5% charge out of the payment: 19 cents on US$12.50. The cardholder pays exactly the amount.
+      expect(out).toMatchObject({ approved: true, amount: 1_250, fee: 19, levy: 0, net: 1_231, total: 1_250, currency: 'USD', holder: 'Tariro M.', merchantName: 'Chipo Moyo' });
       expect(await ledgerBalance(payer.account.id)).toBe(before.payer - 1_250);
-      expect(await ledgerBalance(shop.account.id)).toBe(before.shop + 1_250);
+      expect(await ledgerBalance(shop.account.id)).toBe(before.shop + 1_231);
       const ledger = await ledgerIsBalanced();
       expect(ledger.debits).toBe(ledger.credits);
       expect(ledger.netSum).toBe(0);
@@ -213,9 +232,15 @@ describe('Tatmaq QR cards in live operation', () => {
       expect(await one(pool, `SELECT count(*) AS n FROM audit_logs WHERE action = 'CARD_PAYMENT_POSTED'`)).toMatchObject({ n: 1 });
     });
 
+    it('quotes both sides before the PIN: the merchant\'s charge, any transfer tax, what the cardholder pays and what the merchant keeps', async () => {
+      expect((await lookupCard(code, shop.actor, 1_250)).quote).toEqual({ amount: 1_250, fee: 19, levy: 0, total: 1_250, net: 1_231 });
+      expect((await lookupCard(code, shop.actor, 500)).quote).toMatchObject({ fee: 0, net: 500 }); // US$5 or less is free
+      expect((await lookupCard(code, shop.actor, 9_999)).quote).toMatchObject({ fee: 150, net: 9_849 }); // 1.5%, and never a minimum
+    });
+
     it("shows the merchant today's takings and recent payments", async () => {
       const o: any = await merchantOverview(shop.actor);
-      expect(o.today).toEqual([{ currency: 'USD', count: 1, total: 1_250 }]);
+      expect(o.today).toEqual([{ currency: 'USD', count: 1, total: 1_250, fees: 19, net: 1_231 }]);
       expect(o.recent[0]).toMatchObject({ status: 'APPROVED', amount: 1_250, holder: 'Tariro M.' });
       expect(o.accounts.map((a: any) => a.id)).toContain(shop.account.id);
     });
@@ -282,6 +307,7 @@ describe('Tatmaq QR cards in live operation', () => {
 
     it('refuses to let a card pay its own account holder, or a merchant that cannot receive in its currency', async () => {
       await setMerchant(payer.customerId, true, 'Also trades', superAdmin, NO_CTX);
+      await acceptMerchantTerms(PIN, payer.actor, NO_CTX);
       expect(await pay(code, 100, payer.actor)).toMatchObject(declined('A card cannot pay its own account holder'));
       await setMerchant(payer.customerId, false, 'Stopped trading', superAdmin, NO_CTX);
 
@@ -297,6 +323,7 @@ describe('Tatmaq QR cards in live operation', () => {
       await expect(pay(code, 100, shop.actor)).rejects.toMatchObject({ code: 'NOT_A_MERCHANT' });
       expect(await one<any>(pool, `SELECT summary FROM audit_logs WHERE action = 'MERCHANT_DISABLED' ORDER BY id DESC LIMIT 1`)).toMatchObject({ summary: expect.stringContaining('Closed their shop') });
       await setMerchant(shop.customerId, true, 'Reopened', superAdmin, NO_CTX);
+      await acceptMerchantTerms(PIN, shop.actor, NO_CTX);
       await setCardPaymentsEnabled(false, false, superAdmin, NO_CTX);
       await expect(pay(code, 100, shop.actor)).rejects.toMatchObject({ code: 'CARD_PAYMENTS_OFF' });
       await setCardPaymentsEnabled(true, true, superAdmin, NO_CTX);
@@ -347,6 +374,7 @@ describe('Tatmaq QR cards over HTTP (simulation)', () => {
     await approveCard(phys.id, banker, NO_CTX);
     physicalId = phys.id;
     await setMerchant(shop.customerId, true, 'Test shop', superAdmin, NO_CTX);
+    await acceptMerchantTerms(PIN, shop.actor, NO_CTX);
     server = createApp().listen(0);
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -423,5 +451,35 @@ describe('Tatmaq QR cards over HTTP (simulation)', () => {
     const sw = await sup.call('POST', '/api/admin/card-payments', { enabled: true, confirmed: true });
     expect(sw.status).toBe(200);
     expect(sw.data).toMatchObject({ enabled: true });
+  });
+  it('enrols nobody automatically: a card is requested by the customer, who confirms the card terms, and the terms are kept with the card', async () => {
+    const c = new Client(base);
+    await c.signIn(await emailOf(payer.userId), payer.userId);
+    const without = await c.call('POST', '/api/me/cards', { accountId: payer.account.id, type: 'VIRTUAL' }, { idem: crypto.randomUUID() });
+    expect(without.status).toBe(422);
+    expect(JSON.stringify(without.data)).toMatch(/confirm that you have read the card terms/);
+    const asked = await c.call('POST', '/api/me/cards', { accountId: payer.account.id, type: 'VIRTUAL', acceptedTerms: true }, { idem: crypto.randomUUID() });
+    expect(asked.status).toBe(201);
+    expect(await one<any>(pool, 'SELECT terms_version, terms_hash, terms_accepted_at FROM cards WHERE id = $1', [asked.data.id])).toMatchObject({ terms_version: TERMS_VERSION, terms_hash: expect.stringMatching(/^[0-9a-f]{64}$/), terms_accepted_at: expect.anything() });
+    expect(await one<any>(pool, `SELECT summary FROM audit_logs WHERE action = 'CARD_REQUESTED' ORDER BY id DESC LIMIT 1`)).toMatchObject({ summary: expect.stringContaining(`card terms ${TERMS_VERSION} accepted`) });
+  });
+
+  it('lets a merchant confirm the merchant terms with their PIN, and not before they are approved', async () => {
+    const nobody = await makeCustomer('No Body', banker, { tier: 'TIER2' }); // a customer who was never approved as a merchant
+    const outsider = new Client(base);
+    await outsider.signIn(await emailOf(nobody.userId), nobody.userId);
+    expect((await outsider.call('POST', '/api/me/merchant/accept', { pin: PIN })).status).toBe(403);
+    await setMerchant(shop.customerId, false, 'Reset for the test', superAdmin, NO_CTX);
+    await setMerchant(shop.customerId, true, 'Approved again', superAdmin, NO_CTX);
+    const c = new Client(base);
+    await c.signIn(await emailOf(shop.userId), shop.userId);
+    expect((await c.call('GET', '/api/me/merchant')).data).toMatchObject({ merchant: true, termsAccepted: false, open: false });
+    expect((await c.call('POST', '/api/me/qr/lookup', { code })).data.error.code).toBe('MERCHANT_TERMS_NEEDED');
+    expect((await c.call('POST', '/api/me/merchant/accept', { pin: '1111' })).status).toBe(401);
+    await resetPin();
+    const ok = await c.call('POST', '/api/me/merchant/accept', { pin: PIN });
+    expect(ok.status).toBe(200);
+    expect(ok.data).toMatchObject({ accepted: true, version: TERMS_VERSION });
+    expect((await c.call('GET', '/api/me/merchant')).data).toMatchObject({ merchant: true, termsAccepted: true, open: true });
   });
 });

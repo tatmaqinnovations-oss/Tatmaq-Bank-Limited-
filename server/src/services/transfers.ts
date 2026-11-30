@@ -64,7 +64,7 @@ async function prepare(db: Db, actor: Actor, input: { fromAccountId: number; toA
   if (toSnap.category === 'FIXED_TERM') throw conflict('That account cannot receive transfers', 'RECIPIENT_NOT_ELIGIBLE');
   const customer = await one<any>(db, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
   const limits = await assertWithinLimits(db, { customerId: customer.id, tier: limitTierFor(customer), currency: from.currency, kind: 'TRANSFER', amount: input.amount });
-  const charges = await computeCharges(db, { kind: 'TRANSFER', currency: from.currency, amount: input.amount, accountId: from.id, balance: from.ledger });
+  const charges = await computeCharges(db, { kind: 'TRANSFER', currency: from.currency, amount: input.amount, accountId: from.id, balance: from.ledger, ownAccounts: toSnap.customerId === customer.id });
   const newBeneficiary = await isNewBeneficiary(db, customer.id, recipient.accountId);
   const requiresOtp = input.amount >= limits.policy.otpThreshold || customer.risk_rating === 'HIGH' || (newBeneficiary && input.amount >= Math.round(limits.policy.otpThreshold / 2));
   return { customer, from, recipient, charges, limits, requiresOtp, newBeneficiary };

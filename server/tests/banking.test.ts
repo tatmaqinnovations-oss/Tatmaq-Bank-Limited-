@@ -82,12 +82,15 @@ describe('banking operations (simulation mode)', () => {
       const before = await ledgerIsBalanced();
       const res = await createTransfer({ fromAccountId: alice.account.id, toAccountNumber: bob.account.account_number, amount: 3_000, narrative: 'Lunch', pin: PIN }, alice.actor, NO_CTX);
       expect(res.amount).toBe(3_000);
-      expect((await accountSnapshot(pool, alice.account.id)).ledger).toBe(17_000);
+      expect(res.fee).toBe(30); // 1% of US$30.00, earned by Tatmaq
+      expect((await accountSnapshot(pool, alice.account.id)).ledger).toBe(17_000 - 30);
       expect((await accountSnapshot(pool, bob.account.id)).ledger).toBe(158_000);
       const after = await ledgerIsBalanced();
       expect(after.debits).toBe(after.credits);
-      expect(after.debits - before.debits).toBe(3_000);
-      expect(after.credits - before.credits).toBe(3_000);
+      expect(after.debits - before.debits).toBe(3_030);
+      expect(after.credits - before.credits).toBe(3_030);
+      const income = await one<{ n: string }>(pool, `SELECT COALESCE(SUM(l.credit - l.debit), 0) AS n FROM ledger_lines l JOIN ledger_accounts la ON la.id = l.ledger_account_id WHERE la.code = '4210-USD'`);
+      expect(Number(income!.n)).toBeGreaterThanOrEqual(30);
       const notes = await query<any>(pool, 'SELECT category FROM notifications WHERE user_id = ANY($1) AND category IN (\'TRANSFER_IN\',\'TRANSFER_OUT\')', [[alice.userId, bob.userId]]);
       expect(notes.map((n) => n.category).sort()).toEqual(['TRANSFER_IN', 'TRANSFER_OUT']);
     });
@@ -134,18 +137,19 @@ describe('banking operations (simulation mode)', () => {
   });
 
   describe('withdrawals', () => {
-    it('pays small electronic withdrawals immediately, free for the first two a month, then charges 1%', async () => {
+    it('pays small electronic withdrawals immediately, charging 2% from the first one over US$5 and nothing on US$5 or less', async () => {
       const erin = await makeCustomer('Erin Withdraw', officer);
       await deposit(erin, 50_000, officer, finance);
       const w = (amount: number) => requestWithdrawal({ accountId: erin.account.id, amount, method: 'MOBILE_MONEY', destination: { provider: 'EcoCash', number: '0771111111' }, pin: PIN }, erin.actor, NO_CTX);
+      const tiny = await w(500);
+      expect(tiny.status).toBe('PAID');
+      expect((await getWithdrawal(pool, tiny.id)).feeAmount).toBe(0); // US$5.00 or less is free (RBZ)
       const one1 = await w(4_000);
       expect(one1.status).toBe('PAID');
-      expect((await getWithdrawal(pool, one1.id)).feeAmount).toBe(0);
+      expect((await getWithdrawal(pool, one1.id)).feeAmount).toBe(80); // 2% of 4,000 cents, from the very first one
       const two = await w(4_000);
-      expect((await getWithdrawal(pool, two.id)).feeAmount).toBe(0);
-      const three = await w(4_000);
-      expect((await getWithdrawal(pool, three.id)).feeAmount).toBe(40); // 1% of 4,000 cents
-      expect((await accountSnapshot(pool, erin.account.id)).ledger).toBe(50_000 - 12_000 - 40);
+      expect((await getWithdrawal(pool, two.id)).feeAmount).toBe(80);
+      expect((await accountSnapshot(pool, erin.account.id)).ledger).toBe(50_000 - 500 - 8_000 - 160);
     });
 
     it('enforces daily limits for the KYC tier', async () => {
@@ -163,15 +167,15 @@ describe('banking operations (simulation mode)', () => {
       expect(req.status).toBe('PENDING_APPROVAL');
       const snap = await accountSnapshot(pool, gus.account.id);
       expect(snap.ledger).toBe(300_000);
-      expect(snap.holds).toBe(150_000);
-      expect(snap.available).toBe(150_000);
+      expect(snap.holds).toBe(153_000); // the amount and the 2% fee are set aside together
+      expect(snap.available).toBe(147_000);
       await expect(approveWithdrawal(req.id, gus.actor, NO_CTX)).rejects.toMatchObject({ code: 'SELF_APPROVAL' });
       await approveWithdrawal(req.id, officer, NO_CTX);
       await expect(processCashWithdrawal(req.id, { customerTypedName: 'Gus Cash', officerPin: '0000' }, finance, NO_CTX)).rejects.toMatchObject({ code: 'BAD_PIN' });
       const paid = await processCashWithdrawal(req.id, { customerTypedName: 'Gus Cash', officerPin: PIN }, finance, NO_CTX);
       expect(paid.status).toBe('PAID');
       const after = await accountSnapshot(pool, gus.account.id);
-      expect(after.ledger).toBe(150_000);
+      expect(after.ledger).toBe(147_000);
       expect(after.holds).toBe(0);
       const w = await getWithdrawal(pool, req.id);
       expect(w.customerAck.typedName).toBe('Gus Cash');

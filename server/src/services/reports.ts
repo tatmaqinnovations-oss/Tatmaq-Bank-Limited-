@@ -4,6 +4,7 @@ import { badRequest } from '../lib/errors';
 import { addDays, monthEnd, monthStart } from '../lib/dates';
 import { fundSummary } from './fund';
 import { getBusinessDate } from './settings';
+import { complaintsSummary } from './complaints';
 
 export interface Col {
   key: string;
@@ -36,6 +37,7 @@ export const REPORT_LIST: Array<{ name: string; title: string; description: stri
   { name: 'charges', title: 'Banking charges', description: 'Fees collected and levies held for the tax authority', params: ['currency', 'from', 'to'] },
   { name: 'daily-transactions', title: 'Daily transaction report', description: 'Every transaction posted on a day', params: ['currency', 'date'] },
   { name: 'monthly-financial', title: 'Monthly financial report', description: 'Management summary for a month', params: ['currency', 'month'] },
+  { name: 'complaints', title: 'Complaints return', description: 'Complaints by type and outcome, the figures the Reserve Bank asks for each quarter', params: ['from', 'to'] },
   { name: 'bank-reconciliation', title: 'Bank reconciliation', description: 'Ledger against the partner bank statement', params: ['currency', 'from', 'to'] },
 ];
 
@@ -296,6 +298,20 @@ export async function chargesReport(db: Db, currency: Currency, from: string, to
   return { name: 'charges', title: 'Banking charges', subtitle: `${currency}, ${from} to ${to}`, currency, columns: [{ key: 'account', label: 'Code' }, { key: 'name', label: 'Charge type' }, { key: 'amount', label: 'Collected', type: 'money' }], rows: out, notes: ['Charges are recorded as institutional revenue and are never mixed with customer deposits.'] };
 }
 
+const CATEGORY_WORDS: Record<string, string> = { ACCOUNT: 'Account', DEPOSIT: 'Deposit', WITHDRAWAL: 'Withdrawal', TRANSFER: 'Transfer', LOAN: 'Loan', CARD: 'Card', CHARGES: 'Charges', STAFF_CONDUCT: 'Staff conduct', SECURITY: 'Security', OTHER: 'Other' };
+
+/** The quarterly complaints return: what the complaints were about, how many were answered, and how many within the ten working days. */
+export async function complaintsReport(db: Db, from: string, to: string): Promise<Report> {
+  const s = await complaintsSummary(db, from, to);
+  const rows: Row[] = s.byCategory.map((c) => ({ category: CATEGORY_WORDS[c.category] ?? c.category, received: c.received, resolved: c.resolved, withinTime: c.withinTime, upheld: c.upheld, open: c.open }));
+  rows.push({ category: 'All complaints', received: s.totals.received, resolved: s.totals.resolved, withinTime: s.totals.withinTime, upheld: rows.reduce((n, r) => n + Number(r.upheld), 0), open: s.totals.open, _style: 'total' });
+  return {
+    name: 'complaints', title: 'Complaints return', subtitle: `${from} to ${to}`,
+    columns: [{ key: 'category', label: 'About' }, { key: 'received', label: 'Received', type: 'int' }, { key: 'resolved', label: 'Answered', type: 'int' }, { key: 'withinTime', label: 'Answered within 10 working days', type: 'int' }, { key: 'upheld', label: 'Upheld or partly upheld', type: 'int' }, { key: 'open', label: 'Still open', type: 'int' }],
+    rows, notes: [`Average days to answer: ${s.totals.averageDaysToResolve ?? 'none answered yet'}. Escalated to the Reserve Bank: ${s.totals.escalatedToRbz}.`, 'Due to the Reserve Bank within 14 days after the end of each quarter.'], meta: s.totals,
+  };
+}
+
 export async function dailyTransactions(db: Db, currency: Currency, date: string): Promise<Report> {
   const rows = await query<any>(
     db,
@@ -386,6 +402,7 @@ export async function runReport(db: Db, name: string, p: Record<string, string |
     case 'charges': return chargesReport(db, currency, from, to);
     case 'daily-transactions': return dailyTransactions(db, currency, p.date ?? today);
     case 'monthly-financial': return monthlyFinancial(db, currency, p.month ?? today.slice(0, 7));
+    case 'complaints': return complaintsReport(db, from, to);
     case 'bank-reconciliation': return bankReconciliation(db, currency, from, to);
     default: throw badRequest(`Unknown report ${name}`, 'BAD_REPORT');
   }

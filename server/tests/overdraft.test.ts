@@ -9,7 +9,7 @@ import { safeguardingPosition } from '../src/services/safeguarding';
 import { requestWithdrawal } from '../src/services/withdrawals';
 import { runReport } from '../src/services/reports';
 import { runEndOfDay } from '../src/services/eod';
-import { bootstrap, deposit, fundInstitution, latestOtp, ledgerIsBalanced, makeCustomer, makeStaff, PIN } from './helpers';
+import { bootstrap, deposit, fundInstitution, latestOtp, ledgerIsBalanced, makeCustomer, makeStaff, makeTransactionsFree, PIN } from './helpers';
 
 let admin: Actor, admin2: Actor, officer: Actor, fin1: Actor;
 let olu: Awaited<ReturnType<typeof makeCustomer>>;
@@ -29,6 +29,7 @@ const ask = (limit: number, by: Actor = fin1, accountId = olu.account.id) => wit
 describe('authorised overdraft facility', () => {
   beforeAll(async () => {
     await bootstrap();
+    await makeTransactionsFree();
     admin = await makeStaff('Admin One', ['SUPER_ADMIN']);
     admin2 = await makeStaff('Admin Two', ['SUPER_ADMIN']);
     officer = await makeStaff('Officer Banking', ['BANKING_ADMIN']);

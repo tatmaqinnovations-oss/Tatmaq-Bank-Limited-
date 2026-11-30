@@ -8,7 +8,10 @@ import { audit } from './audit';
 import { assertUsable, assertOwnsAccount } from './accounts';
 import { verifyTxnPin } from './auth';
 import { screenTransaction } from './compliance';
-import { credit, debit, lockAccounts, postEntry, accountSnapshot } from './ledger';
+import { credit, debit, lockAccounts, postEntry, accountSnapshot, PostingLine } from './ledger';
+import { sys } from './chart';
+import { currentLegal, termsHash } from './legalDocs';
+import { computeCharges } from './fees';
 import { assertBalanceCap, assertWithinLimits, getLimitPolicy, limitTierFor } from './limits';
 import { notify } from './notifications';
 import { assertMoneyOpen, getBusinessDate, getMode, getSetting, isSimulation, setSetting } from './settings';
@@ -56,6 +59,8 @@ async function assertMerchant(db: Db, actor: Actor) {
   if (!actor.customerId) throw forbidden('Only customers can accept card payments', 'NOT_A_MERCHANT');
   const c = await one<any>(db, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
   if (!c?.merchant_enabled || c.status !== 'ACTIVE') throw forbidden('Your account is not set up to accept card payments. Please ask Tatmaq.', 'NOT_A_MERCHANT');
+  // The Reserve Bank's guidelines: a merchant takes part only after acknowledging the terms, never automatically.
+  if (!c.merchant_terms_accepted_at) throw forbidden('Please read and confirm the merchant terms in the app before you take a payment.', 'MERCHANT_TERMS_NEEDED');
   return c;
 }
 
@@ -85,7 +90,15 @@ export async function withQrLimits<T extends { currency: Currency }>(db: Db, cus
 // ---------------------------------------------------------------------------------------------- the merchant's side
 
 /** Checks a scanned or typed code before the amount and PIN are asked for. Says as little as it can to someone holding a code. */
-export async function lookupCard(codeInput: string, actor: Actor) {
+/** What a card payment of `amount` costs each side: the merchant's charge comes out of what they receive, and any transfer tax is added to what the cardholder pays. */
+export async function paymentQuote(db: Db, currency: Currency, amount: number) {
+  const charges = await computeCharges(db, { kind: 'QR_PAYMENT', currency, amount });
+  const fee = charges.fees;
+  const levy = charges.levies;
+  return { amount, fee, levy, total: amount + levy, net: amount - fee, charges };
+}
+
+export async function lookupCard(codeInput: string, actor: Actor, amount?: number) {
   await assertCardPaymentsOpen(pool);
   await assertMerchant(pool, actor);
   const generic = notFound('That card was not recognised or cannot be used.', 'CARD_NOT_USABLE');
@@ -93,12 +106,13 @@ export async function lookupCard(codeInput: string, actor: Actor) {
   if (!code) throw generic;
   const c = await one<any>(pool, `${SELECT_CARD} WHERE c.public_code = $1`, [code]);
   if (!c || !usable(c)) throw generic;
-  return { code, holder: maskName(c.full_name), currency: c.currency as Currency, last4: c.last4 as string };
+  const q = amount && Number.isSafeInteger(amount) && amount > 0 ? await paymentQuote(pool, c.currency, amount) : null;
+  return { code, holder: maskName(c.full_name), currency: c.currency as Currency, last4: c.last4 as string, quote: q ? { amount: q.amount, fee: q.fee, levy: q.levy, total: q.total, net: q.net } : null };
 }
 
 export interface PaymentInput { code: string; amount: number; reference?: string; receivingAccountId?: number; pin: string }
 export type PaymentResult =
-  | { approved: true; reference: string; amount: number; currency: Currency; holder: string; at: string; merchantName: string }
+  | { approved: true; reference: string; amount: number; fee: number; levy: number; net: number; total: number; currency: Currency; holder: string; at: string; merchantName: string }
   | { approved: false; reason: string };
 
 async function recordDecline(db: Db, card: any, merchant: any, amount: number, reason: string) {
@@ -148,6 +162,7 @@ export async function acceptPayment(input: PaymentInput, actor: Actor, ctx: Requ
     throw e;
   }
 
+  const quote = await paymentQuote(pool, card.currency, input.amount);
   const limits = await qrLimitsFor(pool, { kyc_tier: card.kyc_tier, type: card.customer_type }, card.currency);
   if (input.amount > limits.perPayment) return decline(`Over the ${formatMinor(limits.perPayment, card.currency)} limit for a QR payment`);
 
@@ -172,26 +187,29 @@ export async function acceptPayment(input: PaymentInput, actor: Actor, ctx: Requ
     const from = locked.get(fresh.account_id)!;
     const to = locked.get(receiving.id)!;
     if (from.status !== 'ACTIVE' || from.category === 'FIXED_TERM') return decline('The cardholder’s account cannot pay');
-    if (from.available < input.amount) return decline('Insufficient funds');
+    if (from.available < quote.total) return decline('Insufficient funds');
     try {
-      assertBalanceCap(await getLimitPolicy(tx, limitTierFor(merchant), to.currency), to.ledger, input.amount, 'recipient');
+      assertBalanceCap(await getLimitPolicy(tx, limitTierFor(merchant), to.currency), to.ledger, quote.net, 'recipient');
     } catch {
       return decline('The merchant’s account is at its balance limit');
     }
 
     const reference = await nextRef(tx, 'TRF');
+    // The cardholder pays the amount plus any transfer tax; the merchant receives the amount less Tatmaq's charge; the charge is income and the tax is held for ZIMRA.
+    const lines: PostingLine[] = [debit(from.ledgerAccountId, quote.total, `Card payment ${reference}`), credit(to.ledgerAccountId, quote.net, `Card payment ${reference}`)];
+    for (const c of quote.charges.lines) lines.push(credit(await sys(tx, c.ledgerCode, from.currency), c.amount, c.name));
+    const less = quote.fee > 0 ? ` (${formatMinor(input.amount, from.currency)} less ${formatMinor(quote.fee, from.currency)} merchant charge)` : '';
     const posted = await postEntry(tx, {
-      entryType: 'CARD_PAYMENT', description: `QR card payment ${reference}: ${maskName(fresh.full_name)} to ${merchant.full_name}`, currency: from.currency, refPrefix: 'TXN',
-      createdBy: actor.userId, sourceType: 'TRANSFER',
-      lines: [debit(from.ledgerAccountId, input.amount, `Card payment ${reference}`), credit(to.ledgerAccountId, input.amount, `Card payment ${reference}`)],
-      metadata: { transferReference: reference, channel: 'QR_CARD', cardLast4: fresh.last4, narrative: input.reference ?? null, merchant: merchant.full_name },
+      entryType: 'CARD_PAYMENT', description: `QR card payment ${reference}: ${maskName(fresh.full_name)} to ${merchant.full_name}${less}`, currency: from.currency, refPrefix: 'TXN',
+      createdBy: actor.userId, sourceType: 'TRANSFER', lines,
+      metadata: { transferReference: reference, channel: 'QR_CARD', cardLast4: fresh.last4, narrative: input.reference ?? null, merchant: merchant.full_name, merchantFee: quote.fee, levy: quote.levy },
     });
     const sim = await isSimulation(tx);
     const t = await one<any>(
       tx,
-      `INSERT INTO transfers (reference, from_account_id, to_account_id, amount, currency, narrative, journal_entry_id, initiated_by, authorised_with, is_simulated, business_date, channel, card_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'PIN',$9,$10,'QR_CARD',$11) RETURNING id`,
-      [reference, from.id, to.id, input.amount, from.currency, input.reference ?? null, posted.id, actor.userId, sim, today, fresh.id],
+      `INSERT INTO transfers (reference, from_account_id, to_account_id, amount, fee_amount, levy_amount, currency, narrative, journal_entry_id, initiated_by, authorised_with, is_simulated, business_date, channel, card_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PIN',$11,$12,'QR_CARD',$13) RETURNING id`,
+      [reference, from.id, to.id, input.amount, quote.fee, quote.levy, from.currency, input.reference ?? null, posted.id, actor.userId, sim, today, fresh.id],
     );
     await query(
       tx,
@@ -200,23 +218,24 @@ export async function acceptPayment(input: PaymentInput, actor: Actor, ctx: Requ
       [fresh.id, fresh.account_id, input.amount, from.currency, merchant.full_name, posted.id, sim, merchant.id, t.id],
     );
     await audit(tx, { actor, ctx, action: 'CARD_PAYMENT_POSTED', entityType: 'transfer', entityId: t.id, summary: `QR card payment ${reference}: ${formatMinor(input.amount, from.currency)} from card ${fresh.reference} to ${merchant.full_name}` });
-    await notify(tx, { userId: fresh.user_id, category: 'CARD', title: 'Card payment', body: `${formatMinor(input.amount, from.currency)} paid to ${merchant.full_name} with your card ending ${fresh.last4}. Reference ${reference}. Not you? Freeze the card in the app.`, sms: true, data: { cardId: fresh.id, transferId: t.id } });
-    await notify(tx, { userId: merchant.user_id, category: 'TRANSFER_IN', title: 'Card payment received', body: `${formatMinor(input.amount, to.currency)} received. Reference ${reference}. Paid by ${maskName(fresh.full_name)}${maskName(fresh.full_name).endsWith('.') ? '' : '.'}`, data: { transferId: t.id } });
+    await notify(tx, { userId: fresh.user_id, category: 'CARD', title: 'Card payment', body: `${formatMinor(input.amount, from.currency)} paid to ${merchant.full_name} with your card ending ${fresh.last4}${quote.levy > 0 ? `, plus ${formatMinor(quote.levy, from.currency)} transfer tax` : ''}. Reference ${reference}. Not you? Freeze the card in the app.`, sms: true, data: { cardId: fresh.id, transferId: t.id } });
+    await notify(tx, { userId: merchant.user_id, category: 'TRANSFER_IN', title: 'Card payment received', body: `${formatMinor(quote.net, to.currency)} received${quote.fee > 0 ? ` (${formatMinor(input.amount, to.currency)} less the ${formatMinor(quote.fee, to.currency)} merchant charge)` : ''}. Reference ${reference}. Paid by ${maskName(fresh.full_name)}${maskName(fresh.full_name).endsWith('.') ? '' : '.'}`, data: { transferId: t.id } });
     await screenTransaction(tx, { kind: 'CARD', customerId: fresh.customer_id, accountId: from.id, amount: input.amount, currency: from.currency, journalEntryId: posted.id });
-    return { approved: true, reference, amount: input.amount, currency: from.currency as Currency, holder: maskName(fresh.full_name), at: new Date().toISOString(), merchantName: merchant.full_name as string };
+    return { approved: true, reference, amount: input.amount, fee: quote.fee, levy: quote.levy, net: quote.net, total: quote.total, currency: from.currency as Currency, holder: maskName(fresh.full_name), at: new Date().toISOString(), merchantName: merchant.full_name as string };
   });
 }
 
 /** What the merchant's Accept page shows: whether they can take payments, today's takings and recent activity. */
 export async function merchantOverview(actor: Actor) {
-  if (!actor.customerId) return { merchant: false, open: false, accounts: [], today: [], recent: [] };
+  if (!actor.customerId) return { merchant: false, termsAccepted: false, open: false, accounts: [], today: [], recent: [] };
   const c = await one<any>(pool, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
   const merchant = !!c?.merchant_enabled && c.status === 'ACTIVE';
-  const open = merchant && (await cardPaymentsOpen(pool));
-  if (!merchant) return { merchant: false, open: false, accounts: [], today: [], recent: [] };
+  const termsAccepted = merchant && !!c.merchant_terms_accepted_at;
+  const open = termsAccepted && (await cardPaymentsOpen(pool));
+  if (!merchant) return { merchant: false, termsAccepted: false, open: false, accounts: [], today: [], recent: [] };
   const today = await getBusinessDate(pool);
   const accounts = await query<any>(pool, `SELECT id, account_number, currency, category FROM accounts WHERE customer_id = $1 AND status = 'ACTIVE' AND category <> 'FIXED_TERM' ORDER BY id`, [c.id]);
-  const takings = await query<any>(pool, `SELECT t.currency, count(*) AS n, COALESCE(SUM(t.amount), 0) AS total FROM transfers t JOIN accounts ta ON ta.id = t.to_account_id WHERE ta.customer_id = $1 AND t.channel = 'QR_CARD' AND t.status = 'POSTED' AND t.business_date = $2 GROUP BY t.currency`, [c.id, today]);
+  const takings = await query<any>(pool, `SELECT t.currency, count(*) AS n, COALESCE(SUM(t.amount), 0) AS total, COALESCE(SUM(t.fee_amount), 0) AS fees FROM transfers t JOIN accounts ta ON ta.id = t.to_account_id WHERE ta.customer_id = $1 AND t.channel = 'QR_CARD' AND t.status = 'POSTED' AND t.business_date = $2 GROUP BY t.currency`, [c.id, today]);
   const recent = await query<any>(
     pool,
     `SELECT ct.id, ct.amount, ct.currency, ct.status, ct.decline_reason, ct.created_at, cu.full_name AS holder, t.reference
@@ -225,9 +244,9 @@ export async function merchantOverview(actor: Actor) {
     [c.id],
   );
   return {
-    merchant: true, open,
+    merchant: true, termsAccepted, open,
     accounts: accounts.map((a) => ({ id: a.id, accountNumber: a.account_number, currency: a.currency, category: a.category })),
-    today: takings.map((r) => ({ currency: r.currency as Currency, count: Number(r.n), total: Number(r.total) })),
+    today: takings.map((r) => ({ currency: r.currency as Currency, count: Number(r.n), total: Number(r.total), fees: Number(r.fees), net: Number(r.total) - Number(r.fees) })),
     recent: recent.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency as Currency, status: r.status as string, reason: r.decline_reason as string | null, at: r.created_at, holder: maskName(r.holder), reference: r.reference as string | null })),
   };
 }
@@ -237,11 +256,16 @@ export async function merchantOverview(actor: Actor) {
 /** Switches QR card payments on or off. Switching on is a statement by a Super Administrator, kept in the audit trail. */
 export async function setCardPaymentsEnabled(enabled: boolean, confirmed: boolean, actor: Actor, ctx: RequestCtx) {
   if (enabled && !confirmed) throw unprocessable('Confirm that QR card payments are permitted under Tatmaq’s licence before switching them on.', 'CONFIRMATION_REQUIRED');
+  // The Reserve Bank's retail payment guidelines: no one issues a retail payment instrument without its authorisation. Live installations must have it on record.
+  const gate = await getSetting(pool, 'regulatory.gate');
+  if (enabled && (await getMode(pool)) === 'PRODUCTION' && !gate.paymentAuthorisationReference?.trim()) {
+    throw unprocessable('Record the Reserve Bank’s authorisation of the QR card as a payment instrument under Go live before switching card payments on.', 'AUTHORISATION_MISSING');
+  }
   await withTx(async (tx) => {
     await setSetting(tx, 'cardpay.enabled', enabled, actor.userId);
     await audit(tx, {
       actor, ctx, action: enabled ? 'CARD_PAYMENTS_ENABLED' : 'CARD_PAYMENTS_DISABLED', entityType: 'settings', entityId: 'cardpay.enabled',
-      summary: enabled ? 'QR card payments switched on. The administrator confirmed they are permitted under Tatmaq’s licence and have been reviewed by counsel.' : 'QR card payments switched off.',
+      summary: enabled ? `QR card payments switched on. The administrator confirmed they are permitted under Tatmaq’s licence and have been reviewed by counsel${gate.paymentAuthorisationReference ? `. Reserve Bank authorisation on record: ${gate.paymentAuthorisationReference}` : ''}.` : 'QR card payments switched off.',
     });
   });
 }
@@ -261,11 +285,28 @@ export async function setMerchant(customerId: number, enabled: boolean, reason: 
       const acc = await one(tx, `SELECT 1 FROM accounts WHERE customer_id = $1 AND status = 'ACTIVE' AND category <> 'FIXED_TERM'`, [customerId]);
       if (!acc) throw unprocessable('The customer needs an active account to receive payments', 'NO_ACCOUNT');
     }
-    await query(tx, `UPDATE customers SET merchant_enabled = $2, merchant_enabled_at = CASE WHEN $2 THEN now() ELSE NULL END, merchant_enabled_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END WHERE id = $1`, [customerId, enabled, actor.userId]);
+    // Each approval starts afresh: the merchant must acknowledge the terms again before taking a payment.
+    await query(tx, `UPDATE customers SET merchant_enabled = $2, merchant_enabled_at = CASE WHEN $2 THEN now() ELSE NULL END, merchant_enabled_by = CASE WHEN $2 THEN $3::bigint ELSE NULL END,
+                       merchant_terms_accepted_at = NULL, merchant_terms_version = NULL, merchant_terms_hash = NULL WHERE id = $1`, [customerId, enabled, actor.userId]);
     await audit(tx, { actor, ctx, action: enabled ? 'MERCHANT_ENABLED' : 'MERCHANT_DISABLED', entityType: 'customer', entityId: customerId, summary: `${c.full_name} ${enabled ? 'can now' : 'can no longer'} accept QR card payments: ${reason}` });
     await notify(tx, {
       userId: c.user_id, category: 'CARD', title: enabled ? 'You can accept card payments' : 'Card payments switched off',
       body: enabled ? 'Your account can now take Tatmaq QR card payments. Open Accept payments in the app.' : 'Your account can no longer take Tatmaq QR card payments.',
     });
   });
+}
+
+/** The merchant confirms the merchant terms with their PIN. The version and a hash of the exact text are kept. */
+export async function acceptMerchantTerms(pin: string, actor: Actor, ctx: RequestCtx) {
+  if (!actor.customerId) throw forbidden('Only customers can accept card payments', 'NOT_A_MERCHANT');
+  const c = await one<any>(pool, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
+  if (!c?.merchant_enabled || c.status !== 'ACTIVE') throw forbidden('Your account is not set up to accept card payments. Please ask Tatmaq.', 'NOT_A_MERCHANT');
+  await verifyTxnPin(c.user_id, pin);
+  const terms = (await currentLegal(pool)).terms;
+  const hash = termsHash(terms);
+  await withTx(async (tx) => {
+    await query(tx, 'UPDATE customers SET merchant_terms_accepted_at = now(), merchant_terms_version = $2, merchant_terms_hash = $3 WHERE id = $1', [c.id, terms.version, hash]);
+    await audit(tx, { actor, ctx, action: 'MERCHANT_TERMS_ACCEPTED', entityType: 'customer', entityId: c.id, summary: `${c.full_name} confirmed the merchant terms (version ${terms.version})` });
+  });
+  return { accepted: true, version: terms.version };
 }

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CreditCard, FlaskConical, Plus, QrCode, RefreshCw, Snowflake, SlidersHorizontal, TriangleAlert } from 'lucide-react';
-import { get, post } from '../../lib/api';
+import { ApiError, get, newIdempotencyKey, post } from '../../lib/api';
 import { fmtDateTime, fmtMoney, humanize, toMinor } from '../../lib/format';
 import { useAuth } from '../../state/auth';
 import { Amount, Badge, Banner, Button, Card, CardHeader, Checkbox, Empty, Field, Input, Modal, MoneyInput, PageHeader, PinInput, Select, cx } from '../../components/ui';
@@ -134,13 +135,33 @@ function RequestModal({ open, onClose, accounts }: { open: boolean; onClose: () 
   const [accountId, setAccountId] = useState<number | null>(null);
   const [type, setType] = useState<'VIRTUAL' | 'PHYSICAL'>('VIRTUAL');
   const chosen = accountId ?? linkable[0]?.id ?? null;
-  const req = useAction(() => post('/me/cards', { accountId: chosen, type }), { success: (r: any) => (r.status === 'ACTIVE' ? 'Your virtual card is ready' : 'Card requested. We will notify you when it is approved.'), onSuccess: onClose });
+  // The Reserve Bank's guidelines: nobody is enrolled in a card scheme automatically. The customer asks, and confirms they have read the card terms.
+  const [accepted, setAccepted] = useState(false);
+  // One key for each request, so pressing the button twice cannot issue two cards. A new key once the server has answered: a second attempt is a new request.
+  const key = useRef(newIdempotencyKey());
+  const req = useAction(async () => {
+    try {
+      return await post('/me/cards', { accountId: chosen, type, acceptedTerms: true }, key.current);
+    } catch (e) {
+      if (e instanceof ApiError) key.current = newIdempotencyKey();
+      throw e;
+    }
+  }, { success: (r: any) => (r.status === 'ACTIVE' ? 'Your virtual card is ready' : 'Card requested. We will notify you when it is approved.'), onSuccess: () => { key.current = newIdempotencyKey(); setAccepted(false); onClose(); } });
   return (
-    <Modal open={open} onClose={onClose} title="Get a new card" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button loading={req.busy} disabled={!chosen} onClick={() => req.run()}>Request card</Button></>}>
+    <Modal open={open} onClose={onClose} title="Get a new card" footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button loading={req.busy} disabled={!chosen || !accepted} onClick={() => req.run()}>Request card</Button></>}>
       <div className="space-y-4">
         <Field label="Card type"><Select value={type} onChange={(e) => setType(e.target.value as 'VIRTUAL' | 'PHYSICAL')}><option value="VIRTUAL">Virtual QR card (instant, lives in the app)</option><option value="PHYSICAL">Physical QR card (printed by Tatmaq, needs approval)</option></Select></Field>
         <Field label="Spend from"><AccountSelect accounts={linkable} value={chosen} onChange={setAccountId} /></Field>
         <p className="text-xs text-ink-400">Any issue fee is shown in <b>Rates and charges</b> and is taken from the linked account. The card only spends what is in that account, and every payment needs your PIN.</p>
+        <div className="rounded-xl bg-ink-50 p-3 text-sm text-ink-600">
+          <p className="font-bold text-ink">The main points</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
+            <li>It is Tatmaq's own QR card, not a Visa or Mastercard. It has a code, not a card number, and works at Tatmaq merchants.</li>
+            <li>Anyone who has the card and your PIN can spend your money. Never tell your PIN to anyone, and report a lost card at once.</li>
+            <li>You are not responsible for payments made after you report it lost or stolen.</li>
+          </ul>
+        </div>
+        <Checkbox checked={accepted} onChange={setAccepted}>I have read the card section of the <Link to="/terms#cards-your-tatmaq-qr-card" target="_blank" className="font-semibold underline">terms and conditions</Link> and I accept it.</Checkbox>
       </div>
     </Modal>
   );

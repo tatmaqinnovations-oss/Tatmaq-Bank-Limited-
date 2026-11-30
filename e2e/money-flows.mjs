@@ -38,12 +38,12 @@ async function send(amount, narrative) {
 }
 
 check('small transfer needs only the PIN', (await send('5.00', 'Small test')) === false);
-expected -= 500;
-check('small transfer moved exactly US$5.00', await balanceBecomes(expected));
+expected -= 500; // US$5 or less carries no charge
+check('small transfer moved exactly US$5.00, with no charge', await balanceBecomes(expected));
 
 check('large transfer also needs a one-time code', (await send('120.00', 'Large test')) === true);
-expected -= 12000;
-check('large transfer moved exactly US$120.00', await balanceBecomes(expected));
+expected -= 12000 + 120; // the 1% charge on a transfer to another customer is US$1.20
+check('large transfer moved exactly US$120.00 plus the US$1.20 charge', await balanceBecomes(expected));
 await shot(page, 'flow-transfer-done');
 
 // deposit by mobile money, then the simulated channel confirms it
@@ -57,18 +57,22 @@ await page.getByRole('button', { name: 'Confirm payment' }).first().click();
 expected += 5000;
 check('deposit is credited once the channel confirms', await balanceBecomes(expected));
 
-// withdrawal to mobile money
+// withdrawal to mobile money: under the smallest (US$35, where the 2% charge covers the cost of paying it out) it is refused, then a larger one goes through
 await page.goto('/app/withdraw');
+check('the page states the smallest withdrawal', await page.getByText(/Smallest withdrawal: US\$35\.00, unless you take out everything/).first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
 await page.locator('input[inputmode="decimal"]').first().fill('20.00');
 await page.getByPlaceholder('0771234567').fill('0771100001');
+await page.getByRole('button', { name: 'Review withdrawal' }).click();
+check('a withdrawal under the smallest is refused, with the smallest stated', await page.getByText('The smallest withdrawal is US$35.00.').waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
+await page.locator('input[inputmode="decimal"]').first().fill('40.00');
 await page.getByRole('button', { name: 'Review withdrawal' }).click();
 await page.getByText('Total taken from account').waitFor({ timeout: 8000 });
 await shot(page, 'flow-withdrawal-review');
 await page.getByRole('button', { name: 'Confirm with PIN' }).click();
 await page.locator('input[type="password"]').fill(PIN);
 await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
-expected -= 2000;
-check('withdrawal of US$20.00 is paid out and debited', await balanceBecomes(expected));
+expected -= 4000 + 80; // a withdrawal over US$5 carries the 2% charge: US$0.80
+check('withdrawal of US$40.00 is paid out and debited with its US$0.80 charge', await balanceBecomes(expected));
 
-finish(problems);
+finish(problems.filter((p) => !/HTTP 422 POST \/api\/me\/withdrawals\/preview|status of 422/.test(p))); // the refused small withdrawal is expected
 await browser.close();

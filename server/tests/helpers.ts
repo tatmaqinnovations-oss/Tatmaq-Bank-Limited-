@@ -23,7 +23,22 @@ export async function bootstrap(mode: 'SIMULATION' | 'SETUP' = 'SIMULATION') {
   await seedSavingsProducts(pool);
   await seedLoanProducts(pool);
   await seedChargesAndLimits(pool);
+  // The seeded smallest withdrawal (US$35) would refuse the small amounts most tests move. It is tested in minwithdrawal.test.ts.
+  await query(pool, 'UPDATE limit_policies SET min_withdrawal = 0');
   await setBusinessDate(pool, todayCAT());
+}
+
+/**
+ * For tests of something other than charges (interest, overdrafts): makes every transaction free, so a balance is exactly what the test
+ * moved. The charges themselves are tested where they belong (banking, pricing and card-payment tests).
+ */
+export async function makeTransactionsFree() {
+  await query(pool, `UPDATE fee_schedule SET percent_bps = 0, flat_amount = 0, min_amount = 0 WHERE applies_to IN ('TRANSFER', 'WITHDRAWAL', 'QR_PAYMENT')`);
+}
+
+/** The Reserve Bank's authorisation of the QR card, as the go-live record holds it. Live card payments cannot be switched on without it. */
+export async function recordPaymentAuthorisation(reference = 'RBZ/NPS/TEST/0001') {
+  await query(pool, `INSERT INTO system_settings (key, value) VALUES ('regulatory.gate', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = system_settings.value || EXCLUDED.value`, [JSON.stringify({ paymentAuthorisationReference: reference })]);
 }
 
 /**

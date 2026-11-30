@@ -11,6 +11,8 @@ export interface LimitPolicy {
   perTxn: number;
   dailyWithdrawal: number;
   monthlyWithdrawal: number;
+  /** Smallest withdrawal, unless it takes everything in the account. Below it the 2% charge the Reserve Bank allows cannot cover the cost of paying it out. */
+  minWithdrawal: number;
   dailyTransfer: number;
   monthlyTransfer: number;
   otpThreshold: number;
@@ -22,7 +24,7 @@ export async function getLimitPolicy(db: Db, tier: string, currency: Currency): 
   if (!r) throw notFound(`No limit policy for ${tier} in ${currency}`);
   return {
     tier: r.tier, currency: r.currency, maxBalance: r.max_balance, perTxn: r.per_txn_limit, dailyWithdrawal: r.daily_withdrawal,
-    monthlyWithdrawal: r.monthly_withdrawal, dailyTransfer: r.daily_transfer, monthlyTransfer: r.monthly_transfer,
+    monthlyWithdrawal: r.monthly_withdrawal, minWithdrawal: r.min_withdrawal, dailyTransfer: r.daily_transfer, monthlyTransfer: r.monthly_transfer,
     otpThreshold: r.otp_threshold, approvalThreshold: r.approval_threshold,
   };
 }

@@ -165,9 +165,12 @@ export async function receiptPdf(kind: ReceiptKind, id: number, actor: Actor, ct
     ownerId = t.fcid;
     // Both the sender and the recipient may keep the confirmation.
     allowed = allowed || (actor.kind === 'CUSTOMER' && (actor.customerId === t.fcid || actor.customerId === t.tcid));
+    const card = t.channel === 'QR_CARD';
     data = {
-      kindLabel: 'Transfer confirmation', reference: t.reference, customerName: t.from_name, accountNumber: t.from_no, amount: t.amount, currency: t.currency, date: t.created_at, status: 'Completed', simulated: t.is_simulated,
-      rows: [['Sent to', `${t.to_name} (${t.to_no})`], ['Narrative', t.narrative ?? '-'], ['Fee', `${(t.fee_amount / 100).toFixed(2)} ${t.currency}`], ['Levy (tax)', `${(t.levy_amount / 100).toFixed(2)} ${t.currency}`], ['Authorised with', t.authorised_with]],
+      kindLabel: card ? 'Card payment confirmation' : 'Transfer confirmation', reference: t.reference, customerName: t.from_name, accountNumber: t.from_no, amount: t.amount, currency: t.currency, date: t.created_at, status: 'Completed', simulated: t.is_simulated,
+      rows: card
+        ? [['Paid to', `${t.to_name} (${t.to_no})`], ['Note', t.narrative ?? '-'], ['Merchant charge (paid by the merchant)', `${(t.fee_amount / 100).toFixed(2)} ${t.currency}`], ['Transfer tax (paid by the cardholder)', `${(t.levy_amount / 100).toFixed(2)} ${t.currency}`], ['Authorised with', t.authorised_with]]
+        : [['Sent to', `${t.to_name} (${t.to_no})`], ['Narrative', t.narrative ?? '-'], ['Fee', `${(t.fee_amount / 100).toFixed(2)} ${t.currency}`], ['Levy (tax)', `${(t.levy_amount / 100).toFixed(2)} ${t.currency}`], ['Authorised with', t.authorised_with]],
     };
   } else {
     const r = await one<any>(pool, `SELECT r.*, l.reference AS loan_ref, l.currency, l.principal_outstanding, l.customer_id, c.full_name, a.account_number, l.is_simulated FROM loan_repayments r JOIN loans l ON l.id = r.loan_id JOIN customers c ON c.id = l.customer_id JOIN accounts a ON a.id = l.account_id WHERE r.id = $1`, [id]);

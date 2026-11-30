@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { pool, one, query } from '../../db/pool';
 import { config } from '../../config';
 import { idempotent } from '../idempotency';
+import { COMPLAINT_CATEGORIES, lodgeComplaint, myComplaint, myComplaints } from '../../services/complaints';
 import { limiter } from '../ratelimit';
 import { intParam, parse, requireActiveCustomer, requireCustomer } from '../middleware';
 import { forbidden, notFound, unprocessable } from '../../lib/errors';
@@ -18,7 +19,8 @@ import { listProducts } from '../../services/products';
 import { acceptAgreement, cancelApplication, getApplication, listApplications, listLoanProducts, previewApplication, submitApplication } from '../../services/loans';
 import { assertOwnsLoan, getLoan, listLoans, repayLoan, settleLoan, settlementQuote } from '../../services/loanOps';
 import { activateCard, listCards, ownedCardTransactions, REPLACEMENT_REASONS, replaceCard, reportCardLost, requestCard, setCardFrozen, setCardLimits, simulateCardAuthorisation } from '../../services/cards';
-import { acceptPayment, lookupCard, merchantOverview, withQrLimits } from '../../services/qrpay';
+import { acceptMerchantTerms, acceptPayment, lookupCard, merchantOverview, withQrLimits } from '../../services/qrpay';
+import { currentLegal, termsHash } from '../../services/legalDocs';
 import { loanStatementPdf } from '../../services/loanStatement';
 import { listNotifications, markAllRead, markRead } from '../../services/notifications';
 import { DOCUMENT_KINDS, listDocuments, readDocument, storeDocument } from '../../services/documents';
@@ -31,6 +33,7 @@ import { withTx } from '../../db/pool';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.storage.maxUploadBytes, files: 1 } });
 const lookupLimiter = limiter('lookup', 40, 10 * 60_000, 'Too many account look-ups. Please wait a few minutes.');
+const complaintLimiter = limiter('complaint', 10, 24 * 60 * 60_000, 'You have sent several complaints today. Please wait, or call us if it is urgent.');
 const qrLimiter = limiter('qr', 60, 10 * 60_000, 'Too many card checks. Please wait a few minutes.');
 
 const money = z.number().int().positive().max(1_000_000_000_000);
@@ -70,6 +73,14 @@ customerRouter.patch('/profile', async (req, res) => {
   );
   await updateOwnProfile(req.auth!.actor.userId, b);
   res.json({ ok: true });
+});
+
+// Complaints are open to every signed-in customer, whatever the state of their account: a customer whose account was restricted needs them most.
+customerRouter.get('/complaints', async (req, res) => res.json({ complaints: await myComplaints(pool, req.auth!.actor.customerId!) }));
+customerRouter.get('/complaints/:id', async (req, res) => res.json({ complaint: await myComplaint(pool, req.auth!.actor.customerId!, intParam(req, 'id')) }));
+customerRouter.post('/complaints', complaintLimiter, async (req, res) => {
+  const b = parse(z.object({ category: z.enum(COMPLAINT_CATEGORIES), subject: z.string().trim().min(3).max(120), details: z.string().trim().min(10).max(4000), relatedReference: z.string().trim().max(60).optional() }), req.body);
+  res.status(201).json(await lodgeComplaint(b, req.auth!.actor, req.ctx));
 });
 
 customerRouter.get('/notifications', async (req, res) => {
@@ -345,8 +356,10 @@ bank.get('/cards', async (req, res) => {
   res.json({ cards: await withQrLimits(pool, customerId, await listCards(pool, { customerId })) });
 });
 bank.post('/cards', idempotent(async (req) => {
-  const b = parse(z.object({ accountId: z.number().int().positive(), type: z.enum(['PHYSICAL', 'VIRTUAL']) }), req.body);
-  return { status: 201, body: await requestCard(b, req.auth!.actor, req.ctx) };
+  // The Reserve Bank's guidelines: no one is enrolled in a card scheme automatically. The customer asks, and confirms they have read the terms.
+  const b = parse(z.object({ accountId: z.number().int().positive(), type: z.enum(['PHYSICAL', 'VIRTUAL']), acceptedTerms: z.literal(true, { error: 'Please confirm that you have read the card terms' }) }), req.body);
+  const terms = (await currentLegal(pool)).terms;
+  return { status: 201, body: await requestCard({ accountId: b.accountId, type: b.type }, req.auth!.actor, req.ctx, undefined, { version: terms.version, hash: termsHash(terms) }) };
 }));
 bank.post('/cards/:id/activate', async (req, res) => {
   const b = parse(z.object({ last4: z.string().trim().regex(/^[0-9A-Za-z]{4}$/, 'Enter the last 4 characters of the code on your card'), pin }), req.body);
@@ -370,9 +383,13 @@ bank.post('/cards/:id/limits', async (req, res) => {
 });
 // accepting QR card payments (customers whom staff have allowed to do so)
 bank.get('/merchant', async (req, res) => res.json(await merchantOverview(req.auth!.actor)));
+bank.post('/merchant/accept', async (req, res) => {
+  const b = parse(z.object({ pin }), req.body);
+  res.json(await acceptMerchantTerms(b.pin, req.auth!.actor, req.ctx));
+});
 bank.post('/qr/lookup', qrLimiter, async (req, res) => {
-  const b = parse(z.object({ code: z.string().min(8).max(300) }), req.body);
-  res.json(await lookupCard(b.code, req.auth!.actor));
+  const b = parse(z.object({ code: z.string().min(8).max(300), amount: money.optional() }), req.body);
+  res.json(await lookupCard(b.code, req.auth!.actor, b.amount));
 });
 bank.post('/qr/pay', qrLimiter, idempotent(async (req) => {
   const b = parse(z.object({ code: z.string().min(8).max(300), amount: money, reference: z.string().trim().max(60).optional(), receivingAccountId: z.number().int().positive().optional(), pin }), req.body);

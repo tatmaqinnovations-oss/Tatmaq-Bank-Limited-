@@ -17,6 +17,8 @@ import { addDays, todayCAT } from '../lib/dates';
 import { Actor, NO_CTX } from '../types';
 import { loadPermissions } from '../services/rbac';
 import { setBusinessDate, getBusinessDate, getMode, setSetting } from '../services/settings';
+import { assignComplaint, lodgeComplaint, resolveComplaint } from '../services/complaints';
+import { currentLegal, termsHash } from '../services/legalDocs';
 import { approveCustomer, registerCustomer, verifyKyc } from '../services/customers';
 import { setInitialPin } from '../services/auth';
 import { createApprovalRequest, decideApproval } from '../services/approvals';
@@ -229,7 +231,8 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
       const code = (await one<any>(pool, 'SELECT public_code FROM cards WHERE id = $1', [pc.id]))!.public_code as string;
       await activateCard(pc.id, { last4: code.slice(-4), pin: PIN }, phys.actor, NO_CTX);
       const shop = byName('Tafara');
-      await query(pool, 'UPDATE customers SET merchant_enabled = TRUE, merchant_enabled_at = now(), merchant_enabled_by = $2 WHERE id = $1', [shop.customerId, admin.userId]);
+      const terms = (await currentLegal(pool)).terms;
+      await query(pool, 'UPDATE customers SET merchant_enabled = TRUE, merchant_enabled_at = now(), merchant_enabled_by = $2, merchant_terms_accepted_at = now(), merchant_terms_version = $3, merchant_terms_hash = $4 WHERE id = $1', [shop.customerId, admin.userId, terms.version, termsHash(terms)]);
       for (const [amount, reference] of [[1_850, 'Paint and brushes'], [3_200, 'Cement, 2 bags']] as const) {
         await acceptPayment({ code, amount, pin: PIN, reference }, shop.actor, NO_CTX).catch(() => undefined);
       }
@@ -257,7 +260,7 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
     if (d > 1 && d % 7 === 2) for (const c of customers.filter((x) => x.spec.tier !== 'TIER1').slice(0, 6)) await mobileIn(c, between(10_000, 45_000));
     const a = pick(customers), b = pick(customers.filter((x) => x !== a));
     if (rand() < 0.75) await send(a, b, between(500, 6_000), pick(['Groceries', 'Rent share', 'School fees', 'Thank you', 'Lunch', 'Transport']));
-    if (rand() < 0.5) await withdraw(pick(customers), between(1_000, 8_000));
+    if (rand() < 0.5) await withdraw(pick(customers), between(3_500, 8_000)); // never under the smallest withdrawal, US$35
     // Loan repayments on the due date, except the borrower who falls behind.
     const due = await query<any>(pool, `SELECT l.id, c.full_name, l.instalment, s.principal_due - s.principal_paid + s.interest_due - s.interest_paid AS owed, c.id AS cid FROM loan_schedule s JOIN loans l ON l.id = s.loan_id JOIN customers c ON c.id = l.customer_id WHERE l.status = 'ACTIVE' AND s.due_date = $1 AND s.status IN ('SCHEDULED','DUE','PARTIAL')`, [today]);
     for (const row of due) {
@@ -286,6 +289,12 @@ export async function seedDemo(opts: { reset?: boolean } = {}) {
   await otpWrap(rutendo.userId, (otp) => requestWithdrawal({ accountId: usd(rutendo).id, amount: 8_000, method: 'CASH_OFFICE', pin: PIN, otp }, rutendo.actor, NO_CTX));
   const lena = byName('Nomsa');
   await submitApplication({ productId: 1, accountId: usd(lena).id, amount: 15_000, termMonths: 4, repaymentDay: 28, purpose: 'Sewing machine', employer: 'Nyaradzo', monthsEmployed: 8, netMonthlyIncome: 40_000, existingObligations: 0, documentIds: [] }, lena.actor, NO_CTX).catch(() => undefined);
+  // The complaints desk: one answered, one still open. Contact details are made-up demonstration ones, so the public pages show how they look.
+  await setSetting(pool, 'branding.contact', { email: 'help@demo.tatmaq.test', phone: '+263 242 000 000', whatsapp: null, address: 'Demonstration office, Harare (not a real address)', hours: 'Monday to Friday, 8:00 to 16:30' }, null);
+  const answered = await lodgeComplaint({ category: 'CHARGES', subject: 'A charge I did not expect', details: 'I was charged a fee on a transfer and I did not understand why it was taken.' }, byName('Kudzai').actor, NO_CTX);
+  await assignComplaint(answered.id, officer.userId, officer, NO_CTX);
+  await resolveComplaint(answered.id, { outcome: 'NOT_UPHELD', resolution: 'The charge was correct: a transfer to another customer costs 1% above US$5, which is on Rates and charges and shown before you confirm. We are sorry it was not clear to you, and we explained it to you by phone.' }, officer, NO_CTX);
+  await lodgeComplaint({ category: 'WITHDRAWAL', subject: 'My mobile money payout is late', details: 'I asked for US$80.00 to be sent to my EcoCash number three days ago and it has not arrived yet.' }, byName('Blessing').actor, NO_CTX);
   const simba = byName('Simba');
   await requestCard({ accountId: usd(simba).id, type: 'PHYSICAL' }, simba.actor, NO_CTX).catch(() => undefined);
   await withTx((tx) => createApprovalRequest(tx, { type: 'FUND_EXPENSE', title: 'Expense 450.00 USD: Office rent for the month', amount: 45_000, currency: 'USD', payload: { category: '5320', amount: 45_000, currency: 'USD', payee: 'Eastgate Properties', description: 'Office rent for the month' } }, fin1, NO_CTX));

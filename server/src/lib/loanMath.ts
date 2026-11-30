@@ -46,10 +46,11 @@ export function buildSchedule(principal: number, monthlyRateBps: number, months:
 }
 
 /**
- * Effective annual rate (APR) including the admin fee: the borrower receives principal minus fee today and repays the
- * instalments monthly. Solved for the monthly internal rate of return by bisection.
+ * The monthly internal rate of return of a loan, fee included: the borrower receives the principal minus the fee today and repays the
+ * instalments monthly, and this is the monthly rate at which those instalments are worth exactly what was received. It is the "all-in"
+ * figure the Reserve Bank's ceiling on microfinance lending is measured against (interest plus every fee, per month). Solved by bisection.
  */
-export function effectiveAnnualRate(netReceived: number, instalments: number[]): number {
+export function effectiveMonthlyRateOf(netReceived: number, instalments: number[]): number {
   const f = (r: number) => instalments.reduce((s, c, i) => s + c / Math.pow(1 + r, i + 1), 0) - netReceived;
   let lo = 0;
   let hi = 5;
@@ -59,8 +60,12 @@ export function effectiveAnnualRate(netReceived: number, instalments: number[]):
     if (f(mid) > 0) lo = mid;
     else hi = mid;
   }
-  const monthly = (lo + hi) / 2;
-  return Math.pow(1 + monthly, 12) - 1;
+  return (lo + hi) / 2;
+}
+
+/** Effective annual rate (APR) including the admin fee: the monthly rate above, compounded over twelve months. */
+export function effectiveAnnualRate(netReceived: number, instalments: number[]): number {
+  return Math.pow(1 + effectiveMonthlyRateOf(netReceived, instalments), 12) - 1;
 }
 
 export interface LoanQuote {
@@ -72,7 +77,10 @@ export interface LoanQuote {
   totalInterest: number;
   totalRepayable: number;
   totalCost: number;
+  /** The stated monthly interest rate, as a fraction. */
   effectiveMonthlyRate: number;
+  /** Interest and the admin fee together, as one monthly rate in basis points. This is what the lending ceiling applies to. */
+  allInMonthlyBps: number;
   aprBps: number;
   firstDueDate: string;
   maturityDate: string;
@@ -84,10 +92,12 @@ export function quoteLoan(p: { principal: number; termMonths: number; monthlyRat
   const first = firstDueDate(p.disbursementDate, p.repaymentDay);
   const schedule = buildSchedule(p.principal, p.monthlyRateBps, p.termMonths, first, p.repaymentDay);
   const totalInterest = schedule.reduce((s, r) => s + r.interest, 0);
-  const apr = effectiveAnnualRate(p.principal - adminFee, schedule.map((r) => r.instalment));
+  const instalments = schedule.map((r) => r.instalment);
+  const apr = effectiveAnnualRate(p.principal - adminFee, instalments);
+  const allIn = effectiveMonthlyRateOf(p.principal - adminFee, instalments);
   return {
     principal: p.principal, termMonths: p.termMonths, monthlyRateBps: p.monthlyRateBps, adminFee, instalment: schedule[0].instalment, totalInterest,
-    totalRepayable: p.principal + totalInterest, totalCost: totalInterest + adminFee, effectiveMonthlyRate: p.monthlyRateBps / 10_000,
+    totalRepayable: p.principal + totalInterest, totalCost: totalInterest + adminFee, effectiveMonthlyRate: p.monthlyRateBps / 10_000, allInMonthlyBps: Math.round(allIn * 10_000),
     aprBps: Math.round(apr * 10_000), firstDueDate: first, maturityDate: schedule[schedule.length - 1].dueDate, schedule,
   };
 }

@@ -58,7 +58,7 @@ authRouter.post('/register', limiter('register', 10), async (req, res) => {
   res.status(201).json({ ok: true, customerId: out.customerId, message: 'Application received. Sign in to upload your documents and track approval.' });
 });
 
-authRouter.post('/login', limiter('login', 30), async (req, res) => {
+authRouter.post('/login', limiter('login', 30, undefined, undefined, { failuresOnly: true }), async (req, res) => {
   const { identifier, password } = parse(z.object({ identifier: z.string().min(3).max(120), password: z.string().min(1).max(128) }), req.body);
   const result = await auth.login(identifier, password, req.ctx);
   if (result.status === 'MFA_REQUIRED') return void res.json({ mfaRequired: true, challenge: result.challenge, channel: result.channel, method: result.method });
@@ -68,7 +68,7 @@ authRouter.post('/login', limiter('login', 30), async (req, res) => {
 });
 
 // A code sent to the person's phone or email is 6 digits. Staff may also use a recovery code (xxxx-xxxx-xxxx).
-authRouter.post('/mfa', limiter('mfa', 30), async (req, res) => {
+authRouter.post('/mfa', limiter('mfa', 30, undefined, undefined, { failuresOnly: true }), async (req, res) => {
   const { challenge, code } = parse(z.object({ challenge: z.string().min(10), code: z.string().trim().min(6, 'Enter your code').max(20) }), req.body);
   const result = await auth.completeMfa(challenge, code, req.ctx);
   setSession(req, res, result.session);

@@ -165,11 +165,13 @@ export async function seedSavingsProducts(db: Db): Promise<void> {
 
 export async function seedLoanProducts(db: Db): Promise<void> {
   const base = {
-    admin: 300, minAmount: 2_000, maxFirst: 100_000, first: 100, repeat: 200, minTerm: 1, maxTerm: 12, dti: 4000, cap: 5000, repaid: 5000, ontime: 3, active: 1,
+    // The US$100 smallest loan and three-month shortest term are what keep every loan above break-even and under the RBZ's 10% a month ceiling
+    // (see pricing.ts): with the 3% admin fee, 7.50% and 7.75% a month come to 9.2% and 9.45% all-in at the shortest term.
+    admin: 300, minAmount: 10_000, maxFirst: 100_000, first: 100, repeat: 200, minTerm: 3, maxTerm: 12, dti: 4000, cap: 5000, repaid: 5000, ontime: 3, active: 1,
   };
   const defs: Array<[string, string, 'PRIVATE' | 'CIVIL', number, string]> = [
-    ['PAYROLL-PRIVATE-USD', 'Salary Loan - private sector (USD)', 'PRIVATE', 400, 'For permanent employees whose employer deducts repayments from payroll.'],
-    ['PAYROLL-CIVIL-USD', 'Salary Loan - civil service (USD)', 'CIVIL', 500, 'For civil servants. Repayments are collected on payday.'],
+    ['PAYROLL-PRIVATE-USD', 'Salary Loan - private sector (USD)', 'PRIVATE', 750, 'For permanent employees whose employer deducts repayments from payroll.'],
+    ['PAYROLL-CIVIL-USD', 'Salary Loan - civil service (USD)', 'CIVIL', 775, 'For civil servants. Repayments are collected on payday.'],
   ];
   for (const [code, name, segment, rate, description] of defs) {
     await query(

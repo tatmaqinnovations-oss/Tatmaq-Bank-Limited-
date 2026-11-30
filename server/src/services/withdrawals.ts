@@ -1,6 +1,6 @@
 import { Db, Tx, one, pool, query, withTx } from '../db/pool';
 import { adapters } from '../adapters';
-import { Currency } from '../lib/money';
+import { Currency, formatMinor } from '../lib/money';
 import { badRequest, conflict, forbidden, notFound, unprocessable } from '../lib/errors';
 import { nextRef } from '../lib/ids';
 import { Actor, RequestCtx } from '../types';
@@ -9,7 +9,7 @@ import { sys } from './chart';
 import { computeCharges } from './fees';
 import { credit, debit, lockAccounts, postEntry, PostingLine, accountSnapshot } from './ledger';
 import { assertUsable, assertOwnsAccount } from './accounts';
-import { assertWithinLimits, getLimitPolicy, limitTierFor } from './limits';
+import { assertWithinLimits, getLimitPolicy, limitTierFor, type LimitPolicy } from './limits';
 import { authoriseTransaction } from './authorise';
 import { ensureSettlementFunds } from './safeguarding';
 import { notify, notifyStaffWith } from './notifications';
@@ -59,6 +59,39 @@ function checkDestination(method: WithdrawalMethod, destination: Record<string, 
   }
 }
 
+/**
+ * The most that can be taken out of an account in one withdrawal: the amount and the charge on it have to fit in what is available.
+ * Found by search, because the charge grows with the amount.
+ */
+async function largestWithdrawal(db: Db, snap: { currency: Currency; available: number; ledger: number }, accountId: number): Promise<number> {
+  let lo = 0;
+  let hi = Math.max(0, snap.available);
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const c = await computeCharges(db, { kind: 'WITHDRAWAL', currency: snap.currency, amount: mid, accountId, balance: snap.ledger });
+    if (mid + c.total <= snap.available) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
+ * Below the smallest withdrawal, the 2% the Reserve Bank allows cannot cover what it costs to pay one out. A customer can always take out
+ * everything in an account, whatever it holds, so their money is never out of reach.
+ */
+async function assertAboveSmallest(db: Db, policy: LimitPolicy, snap: { currency: Currency; available: number; ledger: number }, accountId: number, amount: number) {
+  if (policy.minWithdrawal <= 0 || amount >= policy.minWithdrawal) return;
+  const everything = await largestWithdrawal(db, snap, accountId);
+  if (amount >= everything) return;
+  const smallest = formatMinor(policy.minWithdrawal, snap.currency);
+  throw unprocessable(
+    everything < policy.minWithdrawal
+      ? `The smallest withdrawal is ${smallest}, unless you take out everything in the account. To take out everything here, withdraw ${formatMinor(everything, snap.currency)}.`
+      : `The smallest withdrawal is ${smallest}.`,
+    'BELOW_MINIMUM',
+  );
+}
+
 async function context(db: Db, actor: Actor, accountId: number, amount: number) {
   await assertOwnsAccount(db, actor.customerId!, accountId);
   const customer = await one<any>(db, 'SELECT * FROM customers WHERE id = $1', [actor.customerId]);
@@ -66,6 +99,7 @@ async function context(db: Db, actor: Actor, accountId: number, amount: number) 
   assertUsable(snap, 'DEBIT');
   if (snap.category === 'FIXED_TERM') throw conflict('Fixed-term deposits cannot be withdrawn before maturity. Use early closure instead.', 'FIXED_TERM_LOCKED');
   const limits = await assertWithinLimits(db, { customerId: customer.id, tier: limitTierFor(customer), currency: snap.currency, kind: 'WITHDRAWAL', amount });
+  await assertAboveSmallest(db, limits.policy, snap, accountId, amount);
   const charges = await computeCharges(db, { kind: 'WITHDRAWAL', currency: snap.currency, amount, accountId, balance: snap.ledger });
   return { customer, snap, limits, charges };
 }

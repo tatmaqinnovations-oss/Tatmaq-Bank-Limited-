@@ -77,6 +77,8 @@ function cameraFile(text) {
 const seen = (page, text, timeout = 8000) => page.getByText(text).first().waitFor({ timeout }).then(() => true).catch(() => false);
 const haveTool = (name) => spawnSync('which', [name]).status === 0;
 const minor = (n) => (n / 100).toFixed(2);
+/** The merchant's charge on a card payment: 1.5% of it, rounded to the cent, and nothing on US$5 or less. */
+const charge = (n) => (n <= 500 ? 0 : Math.round(n * 0.015));
 
 // ------------------------------------------------------------------------------------------------ 1. the cardholder
 const tariro = await open('tariro@demo.tatmaq.test');
@@ -139,14 +141,17 @@ await startPayment(shop, '6.40');
 await typeCode(shop, dashed(card.publicCode).toLowerCase());
 await shop.page.getByText('Card holder').waitFor();
 check('the merchant sees the holder as a first name and an initial only', await shop.page.getByText('Tariro M.', { exact: true }).first().isVisible() && (await shop.page.getByText('Mutasa').count()) === 0);
+const quoted = await shop.page.locator('body').innerText();
+check('before the PIN the merchant sees what the customer pays and what they will receive after the charge', /Customer pays\s*US\$6\.40/.test(quoted) && /You receive\s*US\$6\.30/.test(quoted) && /merchant charge\s*US\$0\.10/.test(quoted), quoted.slice(0, 400));
 await shot(shop.page, 'qr-03-merchant-pin');
 await pay(shop, PIN);
 await shop.page.getByText('Paid by').waitFor({ timeout: 15000 });
 const receipt = (await shop.page.locator('body').innerText()).match(/Reference\s+(TRF-[\w-]+)/)?.[1];
 check('the payment is approved and the merchant gets a reference', /^TRF-/.test(receipt ?? ''), receipt);
 await shot(shop.page, 'qr-04-merchant-paid');
-check('the cardholder is charged exactly 6.40 and the merchant receives exactly 6.40', (await ledgerOf(tariro.page, payerAccount)) === payerBefore - 640 && (await ledgerOf(shop.page, shopAccount)) === shopBefore + 640);
-const afterOne = { payer: payerBefore - 640, shop: shopBefore + 640 };
+check('the cardholder is charged exactly 6.40 and the merchant receives 6.40 less the 0.10 charge', (await ledgerOf(tariro.page, payerAccount)) === payerBefore - 640 && (await ledgerOf(shop.page, shopAccount)) === shopBefore + 640 - charge(640));
+check('the receipt says what the merchant keeps, after the charge', /You receive\s*US\$6\.30\s*after the US\$0\.10 merchant charge/.test(await shop.page.locator('body').innerText()));
+const afterOne = { payer: payerBefore - 640, shop: shopBefore + 640 - charge(640) };
 
 const history = (await json(tariro.page, `/api/me/cards/${card.id}/transactions`)).transactions;
 check('the cardholder\'s card history lists the payment to Tafara Zulu', history.some((t) => t.status === 'APPROVED' && t.amount === 640 && /Tafara/.test(t.merchant ?? '')), JSON.stringify(history[0]).slice(0, 200));
@@ -193,7 +198,7 @@ await phone.page.evaluate(() => window.scrollTo(0, 0));
 await shot(phone.page, 'qr-07-camera-found-card');
 await pay(phone, PIN);
 await phone.page.getByText('Paid by').waitFor({ timeout: 15000 });
-check('the scanned payment is taken: exactly 3.10 more', (await ledgerOf(tariro.page, payerAccount)) === afterOne.payer - 310 && (await ledgerOf(shop.page, shopAccount)) === afterOne.shop + 310);
+check('the scanned payment is taken: exactly 3.10 from the cardholder, 3.10 less the 0.05 charge to the merchant', (await ledgerOf(tariro.page, payerAccount)) === afterOne.payer - 310 && (await ledgerOf(shop.page, shopAccount)) === afterOne.shop + 310 - charge(310));
 for (const url of ['/app/accept', '/app/cards']) {
   await phone.page.goto(url);
   await phone.page.waitForLoadState('networkidle');
@@ -255,6 +260,37 @@ await admin.page.getByRole('dialog').getByRole('button', { name: 'Allow' }).clic
 await admin.page.getByText('This customer can now accept').waitFor();
 check('allowing them again restores it', (await shop.page.evaluate(async () => (await fetch('/api/me/merchant')).json())).merchant === true);
 expected(shop, from);
+
+// ------------------------------------------------------------------------------------------------ 4b. the acknowledgements the Reserve Bank's guidelines ask for
+// Nobody is enrolled in a card scheme automatically: a customer who asks for a card confirms they have read the card terms, and a merchant
+// who has just been (re)approved confirms the merchant terms before the first payment.
+{
+  const chipo = await open('chipo@demo.tatmaq.test', { width: 390, height: 844 });
+  await chipo.page.goto('/app/cards');
+  await chipo.page.getByRole('button', { name: 'Get a card' }).first().click();
+  const ask = chipo.page.getByRole('dialog');
+  const requestBtn = ask.getByRole('button', { name: 'Request card' });
+  check('a card is not given automatically: the request waits until the customer says they have read the card terms', await requestBtn.isDisabled());
+  check('the request states the main points, including that it is not a Visa or Mastercard', (await ask.getByText(/not a Visa or Mastercard/).count()) > 0);
+  await shot(chipo.page, 'qr-11a-card-terms');
+  await ask.getByRole('checkbox', { name: /I have read the card section/ }).check();
+  check('ticking the box allows the request', await requestBtn.isEnabled());
+  await requestBtn.click();
+  check('and a virtual card is issued', await seen(chipo.page, 'Your virtual card is ready'));
+
+  await shop.page.goto('/app/accept');
+  check('a merchant who was just allowed again must read and confirm the merchant terms before taking a payment', await seen(shop.page, 'Before you take card payments'));
+  const confirmTerms = shop.page.getByRole('button', { name: 'Confirm and start taking payments' });
+  check('the confirm button waits for the tick and their PIN', await confirmTerms.isDisabled());
+  check('the terms state the merchant charge the tariff sets', await seen(shop.page, /at most 1\.50% of the payment, never more than US\$20\.00, with no minimum/));
+  await shot(shop.page, 'qr-11b-merchant-terms');
+  await shop.page.getByRole('checkbox', { name: /I have read the merchant terms/ }).check();
+  await shop.page.locator('input[type="password"]').fill(PIN);
+  await confirmTerms.click();
+  check('with the tick and their PIN they can take payments again', await seen(shop.page, 'Thank you. You can now take card payments'));
+  const overview = await json(shop.page, '/api/me/merchant');
+  check('and the server records that they confirmed', overview.merchant === true && overview.termsAccepted === true);
+}
 
 // ------------------------------------------------------------------------------------------------ 5. a stranger who scans the card
 const stranger = await open(null, { width: 390, height: 844 });

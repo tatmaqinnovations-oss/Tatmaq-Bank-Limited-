@@ -29,6 +29,7 @@ export function SettingsPage() {
             )}
 
             {editable && <Backups />}
+            {editable && <Contact />}
 
             <div className="grid gap-5 lg:grid-cols-2">
               <Card>
@@ -44,6 +45,24 @@ export function SettingsPage() {
         )}
       </Async>
     </>
+  );
+}
+
+/** How customers reach Tatmaq. Shown on the home page, the complaints page and the privacy notice, and nowhere until it is filled in. */
+function Contact() {
+  const q = useQuery({ queryKey: ['contact-details'], queryFn: () => get<{ contact: Record<string, string | null> }>('/admin/settings/contact') });
+  const fields: Array<[string, string, string]> = [['email', 'Email for customers', 'text'], ['phone', 'Phone', 'text'], ['whatsapp', 'WhatsApp (optional)', 'text'], ['address', 'Office address', 'text'], ['hours', 'Opening hours', 'text']];
+  const [v, setV] = useState<Record<string, string>>({});
+  useEffect(() => { if (q.data) setV(Object.fromEntries(fields.map(([k]) => [k, q.data!.contact[k] ?? '']))); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = useAction(() => put('/admin/settings/contact', Object.fromEntries(fields.map(([k]) => [k, v[k] ?? '']))), { success: 'Contact details saved. They are now shown to the public' });
+  return (
+    <Card>
+      <CardHeader title="Contact details" subtitle="Shown to the public on the home page, the complaints page and the privacy notice. Nothing is shown until you fill it in, and the Reserve Bank expects complaints to be easy to make." />
+      <div className="grid gap-3 p-5 sm:grid-cols-2">
+        {fields.map(([k, label]) => <Field key={k} label={label}><Input value={v[k] ?? ''} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></Field>)}
+      </div>
+      <div className="flex justify-end border-t border-ink-100 px-5 py-3"><Button loading={save.busy} onClick={() => save.run()}>Save contact details</Button></div>
+    </Card>
   );
 }
 

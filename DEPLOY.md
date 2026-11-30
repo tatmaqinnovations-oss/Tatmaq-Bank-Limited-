@@ -19,7 +19,7 @@ This takes about an hour the first time. You need no server and no command line,
 
 ## Step 1. Put the code on GitHub
 
-1. Unzip the folder you were given. It holds **216 files**.
+1. Unzip the folder you were given. It holds **254 files**.
 2. On GitHub choose **New repository**, name it (for example `tatmaq-bank`) and choose **Private**. Customer-facing code and, later, backup files belong in a private repository. (If it was created public, change it under **Settings → General → Danger Zone → Change visibility**.)
 3. Get **every** file into it. **Read the warning below first.**
 4. Do **not** upload a `.env` file or any file holding passwords. There is none in the zip, and `.gitignore` keeps it that way.
@@ -31,7 +31,7 @@ This takes about an hour the first time. You need no server and no command line,
 >
 > The hidden `.github` folder (the automatic tests and the nightly backup) is easy to miss: on Windows turn on **View → Show hidden items**; on a Mac press **Cmd+Shift+.** in Finder. If you would rather add it later, use **Add file → Create new file**, type `.github/workflows/backup.yml` as the name and paste the file's text.
 >
-> When you are done, open `server/src/vercel.ts` on GitHub to confirm the `server` folder is there. The build also checks for you: its log starts with `[check] all 215 files of the project are present`, or lists exactly what is missing. Only the automatic tests, the browser checks, the documents and `.github` may be left out without stopping the build; a note says so.
+> When you are done, open `server/src/vercel.ts` on GitHub to confirm the `server` folder is there. The build also checks for you: its log starts with `[check] all 253 files of the project are present`, or lists exactly what is missing. Only the automatic tests, the browser checks, the documents and `.github` may be left out without stopping the build; a note says so.
 
 `api/index.mjs` is the whole server in one file. It is generated from the code (`npm run build:api`) and committed on purpose, so Vercel finds it. If you ever change the server code, rebuild it before you commit (the check on GitHub fails if you forget). If you add or remove files, run `node scripts/check-upload.mjs --update` and commit `scripts/manifest.txt`.
 
@@ -114,11 +114,12 @@ Check **System health** in the admin portal: it shows what messages are delivere
 Sign in as the Super Administrator and open **Go live**. The checklist has three parts: **Authorisation**, **Operations** and **Platform**. The Platform items are checked by the system itself and turn green on their own (two Super Administrators with authenticators, every staff member enrolled, email configured, nightly job ran, a verified backup, database closed to the public API, encrypted connection). The rest you record as you obtain it:
 
 1. **Add a second Super Administrator** under **Staff and roles**. Going live needs two different people.
-2. **Review the products, charges and limits** (Savings, Charges and limits, Settings) and tick that you have approved them. The starting values are defaults, not approved policy.
-3. **Customer terms and privacy notice.** Take counsel's approved wording, paste it into **Customer terms and privacy notice** on the Go live page (the built-in text is a plain-language draft for your lawyers to correct), give it the version name counsel used, and publish it. Then record counsel's approval of that version. Registration cannot be opened to the public until this is done, so nobody ever accepts a draft.
-4. **Record the evidence**: licence type and reference (or the licensed partner and the date of your signed agreement), the written legal advice, the **safeguarding account** for customer money and the bank's letter confirming it, the AML/CFT officer and policy, the Deposit Protection Corporation reference if you take deposits, and the date a restore was proven.
-5. **Open registration.** From now on people can apply and be verified. No money moves.
-6. When every required item is done, one Super Administrator uses **Request to go live**: they sign a statement with their name, PIN and an authenticator code. A **different** Super Administrator then approves it in **Approvals**, with their own PIN and authenticator code. The system checks everything again at that moment. The database itself will not change the mode without that approval, and once live it cannot be switched back.
+2. **Fill in your contact details** under **Settings, Contact details**: an email address, a phone number and your office address. The home page, the complaints page and the privacy notice show them, and show nothing until you fill them in. They are a required item, because customers must be able to reach you and the Reserve Bank expects complaints to be easy to make.
+3. **Review the prices, products, charges and limits** (**Pricing and profit**, Savings, **Charges and limits**, Settings) and tick that you have approved them. The starting values are defaults, not approved policy. **Pricing and profit** shows what every loan and every charge earns after what it costs; the cost figures behind it are estimates, so replace them with your own first. Loan prices are held under the Reserve Bank's ceiling of 10% a month (interest and every fee together) and the system refuses a price over it, or one under which a loan would lose money. Changes to a price need a second Super Administrator's approval.
+4. **Customer terms and privacy notice.** Take counsel's approved wording, paste it into **Customer terms and privacy notice** on the Go live page (the built-in text is a plain-language draft for your lawyers to correct; `docs/counsel-and-accountant-pack.md` lists what they should look at), give it the version name counsel used, and publish it. Then record counsel's approval of that version. Registration cannot be opened to the public until this is done, so nobody ever accepts a draft.
+5. **Record the evidence**: licence type and reference (or the licensed partner and the date of your signed agreement), the written legal advice, the **safeguarding account** for customer money and the bank's letter confirming it, the AML/CFT officer and policy, the Deposit Protection Corporation reference if you take deposits, the **POTRAZ data controller licence and the name of your Data Protection Officer**, your **accountant's confirmation of the tax set-up** (the transfer tax and the tax on savings interest are switched off until then), and the date a restore was proven. The Reserve Bank's authorisation reference for the QR card is recorded here too; it is not needed to go live, but card payments cannot be switched on without it.
+6. **Open registration.** From now on people can apply and be verified. No money moves.
+7. When every required item is done, one Super Administrator uses **Request to go live**: they sign a statement with their name, PIN and an authenticator code. A **different** Super Administrator then approves it in **Approvals**, with their own PIN and authenticator code. The system checks everything again at that moment. The database itself will not change the mode without that approval, and once live it cannot be switched back.
 
 ### What happens when you go live
 
@@ -135,6 +136,8 @@ The Go live page records what **you** attest. It cannot check a licence number, 
 * **Updates.** Change the code on GitHub and Vercel redeploys. Production builds apply any new database updates automatically before the new version goes live. Branch (preview) builds never touch the database.
 * **Roll back.** In Vercel choose an older deployment and **Promote to Production**. Database updates only add things, so an older version keeps working.
 * **System health** (admin portal) shows the mode, the nightly job, backups, message delivery and database protection at a glance.
+* **Complaints** (admin portal): someone with the complaints permission checks the desk every working day. The nightly job warns staff of complaints that are overdue or have nobody handling them, and sends the customer a holding message on one that has gone quiet. The Reserve Bank's quarterly return is the **Complaints return** report.
+* **Pricing and profit** (admin portal): review it whenever a cost, a rate or a fee changes. It shows what each loan and each charge earns, the sizes below which a transaction costs more than it earns, and refuses a price that breaks the Reserve Bank's ceiling.
 * **Audit trail** records every administrative action and can be verified from the admin portal.
 * **Costs to watch.** Vercel and Supabase plan limits, your email provider's quota, and SMS credit if you use it.
 

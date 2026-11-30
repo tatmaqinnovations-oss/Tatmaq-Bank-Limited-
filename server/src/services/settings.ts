@@ -29,6 +29,18 @@ export const SETTING_DEFAULTS = {
   // Lending is funded from the institution's own funds. Customer deposits are never lending capital by default.
   'fund.max_loans_to_own_funds_x100': 100,
   'fund.allow_deposit_funded_lending': false,
+  // The Reserve Bank's ceiling on what a microfinance lender may charge: the interest and every fee together, as one rate per month.
+  'lending.max_effective_monthly_bps': 1000,
+  // What it costs Tatmaq to serve customers, in US$ minor units (cents), and the lending assumptions. Every price is checked against these, so
+  // replace the starting figures with your own. Costs in other currencies follow the reference rate.
+  'pricing.costs': {
+    smsCode: 4, platformPerTransaction: 1, staffVerifyDeposit: 40, staffPayout: 60, physicalCard: 300,
+    loanOrigination: 300, loanServicingPerMonth: 75,
+    costOfFundsAnnualBps: 1200, expectedLossBps: 500, minProfitPerLoan: 50,
+  },
+  // Tax held back from savings interest before it is paid, for the Zimbabwe Revenue Authority (the Income Tax Act's resident tax on interest, a final tax).
+  // Off until an accountant confirms how it applies to Tatmaq, and whether to hold it on business accounts too.
+  'tax.interest_withholding': { enabled: false, rateBps: 1500, individualsOnly: true },
   'fund.liquidity_legal_bps': 3000,
   'fund.liquidity_internal_bps': 4000,
   'fund.liquidity_stop_bps': 3500,
@@ -43,6 +55,11 @@ export const SETTING_DEFAULTS = {
     partnerName: null as string | null,
     partnerAgreementDate: null as string | null,
     dpcMembershipReference: null as string | null,
+    // POTRAZ: the Cyber and Data Protection Act makes a licensed data controller (with a named Data Protection Officer) of anyone who handles customers' data.
+    dataControllerLicence: null as string | null,
+    dataProtectionOfficer: null as string | null,
+    // The Reserve Bank's authorisation of Tatmaq's QR card as a retail payment instrument (RBZ retail payment guidelines, section 3). Needed to switch card payments on.
+    paymentAuthorisationReference: null as string | null,
     safeguardingBank: null as string | null,
     safeguardingAccountName: null as string | null,
     safeguardingAccountNumber: null as string | null,
@@ -53,10 +70,14 @@ export const SETTING_DEFAULTS = {
     termsApprovedByLegal: false,
     approvedTermsVersion: null as string | null,
     tariffReviewed: false,
+    // An accountant has confirmed how IMTT, tax on interest and VAT on fees apply, and the tax settings match.
+    taxReviewed: false,
     securityReviewReference: null as string | null,
     backupDrillOn: null as string | null,
   },
   'branding.name': 'Tatmaq',
+  // How customers reach Tatmaq: shown on the home page, the complaints page and the privacy notice once filled in. Nothing is invented here.
+  'branding.contact': { email: null as string | null, phone: null as string | null, address: null as string | null, hours: null as string | null, whatsapp: null as string | null },
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

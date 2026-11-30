@@ -38,7 +38,7 @@ export interface GateItem {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const BOOLEAN_FIELDS = ['amlOfficerAppointed', 'amlPolicyApproved', 'termsApprovedByLegal', 'tariffReviewed'];
+const BOOLEAN_FIELDS = ['amlOfficerAppointed', 'amlPolicyApproved', 'termsApprovedByLegal', 'tariffReviewed', 'taxReviewed'];
 const EVIDENCE_FIELDS = Object.keys(SETTING_DEFAULTS['regulatory.gate']);
 const DATE_FIELDS = ['licenceIssuedOn', 'licenceExpiresOn', 'partnerAgreementDate', 'backupDrillOn'];
 
@@ -70,6 +70,8 @@ export async function gateStatus(db: Db) {
   const withoutTotp = staff.filter((s) => !s.totp);
   const backup = await one<{ started_at: string }>(db, `SELECT started_at FROM backup_runs WHERE status = 'OK' AND verified_ok AND started_at > now() - interval '48 hours' ORDER BY id DESC LIMIT 1`);
   const cardpayOn = await getSetting(db, 'cardpay.enabled');
+  const contact = await getSetting(db, 'branding.contact');
+  const missingContact = ([['email', 'an email address'], ['phone', 'a phone number'], ['address', 'an office address']] as const).filter(([k]) => !hasText(contact[k])).map(([, what]) => what);
   const daily = await one<{ started_at: string }>(db, `SELECT started_at FROM job_runs WHERE job = 'daily' AND ok AND started_at > now() - interval '36 hours' ORDER BY id DESC LIMIT 1`);
   const exposure = await exposureReport(db);
   const interestProducts = depositTaking
@@ -108,6 +110,18 @@ export async function gateStatus(db: Db) {
       help: 'Paste counsel\'s approved wording under Customer terms and privacy notice below and publish it, then tick the approval with that same version name.',
     },
     {
+      key: 'data', group: 'AUTHORISATION', required: true, done: hasText(g.dataControllerLicence) && hasText(g.dataProtectionOfficer),
+      label: 'Registered with POTRAZ as a data controller, with a Data Protection Officer',
+      detail: `${hasText(g.dataControllerLicence) ? `Licence ${g.dataControllerLicence}` : 'No data controller licence recorded'}; ${hasText(g.dataProtectionOfficer) ? `officer ${g.dataProtectionOfficer}` : 'no Data Protection Officer named'}`,
+      help: 'The Cyber and Data Protection Act and its 2024 regulations make anyone who handles customers\' personal data a licensed data controller (Form DP1 to POTRAZ) with a named officer (Form DP2). Also tell POTRAZ that customer data is kept abroad.',
+    },
+    {
+      key: 'payments', group: 'AUTHORISATION', required: false, done: hasText(g.paymentAuthorisationReference),
+      label: 'Reserve Bank authorisation of the QR card as a payment instrument',
+      detail: g.paymentAuthorisationReference ?? 'Not recorded. Card payments cannot be switched on without it.',
+      help: 'The Reserve Bank\'s retail payment guidelines say no one may issue a retail payment instrument without its authorisation. Record the reference, then switch on card payments under Cards.',
+    },
+    {
       key: 'aml', group: 'AUTHORISATION', required: true, done: hasText(g.amlOfficerName) && g.amlOfficerAppointed && g.amlPolicyApproved,
       label: 'AML/CFT officer appointed and policy approved',
       detail: `${g.amlOfficerAppointed ? `Officer: ${g.amlOfficerName ?? 'name missing'}` : 'No officer appointed'}; ${g.amlPolicyApproved ? 'policy approved' : 'policy not approved'}`,
@@ -122,6 +136,18 @@ export async function gateStatus(db: Db) {
       label: 'Independent security review completed',
       detail: g.securityReviewReference ?? 'Not recorded. The regulator will expect one.',
       help: 'Have an independent firm test the deployed system and record their report reference.',
+    },
+    {
+      key: 'tax', group: 'OPERATIONS', required: true, done: g.taxReviewed,
+      label: 'Tax set-up confirmed by an accountant',
+      detail: g.taxReviewed ? 'Confirmed' : 'Confirm how the transfer tax (IMTT), tax on savings interest and VAT on fees apply to Tatmaq, and that the levy and charge settings match.',
+      help: 'The transfer tax (IMTT) and tax on interest are held for the Zimbabwe Revenue Authority and paid over by the 10th of the following month. They are switched off until you confirm they apply.',
+    },
+    {
+      key: 'contact', group: 'OPERATIONS', required: true, done: missingContact.length === 0,
+      label: 'Customers can reach us: contact details are published',
+      detail: missingContact.length === 0 ? 'Email, phone and office address are published' : `Still to fill in: ${missingContact.join(', ')}`,
+      help: 'Fill in Settings, Contact details. They appear on the home page, the complaints page and the privacy notice, and nowhere before then. The Reserve Bank expects complaints to be easy to make, and the data protection law expects the data controller to be reachable.',
     },
     {
       key: 'tariff', group: 'OPERATIONS', required: true, done: g.tariffReviewed,

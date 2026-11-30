@@ -132,6 +132,7 @@ describe('going live', () => {
 
   const complete = async () => {
     await withTx((tx) => updateGateEvidence(tx, evidence, chair, NO_CTX));
+    await withTx((tx) => setSetting(tx, 'branding.contact', { email: 'help@tatmaq.example', phone: '0242 700 100', whatsapp: null, address: '14 Samora Machel Avenue, Harare', hours: null }, chair.userId));
     return gateStatus(pool);
   };
 
@@ -148,6 +149,7 @@ describe('going live', () => {
       safeguardingBank: 'First Partner Bank', safeguardingAccountName: 'Tatmaq Customer Funds Trust', safeguardingAccountNumber: '0123456789', safeguardingLetterReference: 'FPB-LTR-2026-33',
       amlOfficerName: 'Anesu Moyo', amlOfficerAppointed: true, amlPolicyApproved: true,
       termsApprovedByLegal: true, approvedTermsVersion: '2026.1', tariffReviewed: true, backupDrillOn: '2026-11-20',
+      dataControllerLicence: 'POTRAZ/DC/2026/0118', dataProtectionOfficer: 'Rudo Chikwanha', taxReviewed: true,
     };
   });
 
@@ -155,11 +157,20 @@ describe('going live', () => {
     const start = await gateStatus(pool);
     expect(start.mode).toBe('SETUP');
     expect(start.liveAllowed).toBe(false);
-    for (const key of ['licence', 'legal', 'safeguarding', 'terms', 'aml', 'tariff', 'drill', 'backups', 'daily']) expect(start.missing).toContain(key);
+    for (const key of ['licence', 'legal', 'safeguarding', 'terms', 'aml', 'data', 'tax', 'contact', 'tariff', 'drill', 'backups', 'daily']) expect(start.missing).toContain(key);
+    expect(start.missing).not.toContain('payments'); // the Reserve Bank's card authorisation is needed to switch card payments on, not to go live
     expect(start.termsVersion).toBe('2026.1');
     // Platform checks that already hold: two administrators with authenticators, email configured, database closed to the public API.
     for (const key of ['admins', 'staff2fa', 'messaging', 'exposure', 'tls']) expect(start.missing).not.toContain(key);
     await expect(withTx((tx) => requestGoLive(tx, { typedName: 'Chair Person', attestation: start.attestation }, chair, NO_CTX))).rejects.toMatchObject({ code: 'GATE_CLOSED' });
+  });
+
+  it('needs contact details customers can use, and names what is still missing', async () => {
+    await withTx((tx) => setSetting(tx, 'branding.contact', { email: 'help@tatmaq.example', phone: null, whatsapp: null, address: '  ', hours: null }, chair.userId));
+    const item = (await gateStatus(pool)).items.find((i) => i.key === 'contact')!;
+    expect(item.done).toBe(false);
+    expect(item.required).toBe(true);
+    expect(item.detail).toBe('Still to fill in: a phone number, an office address');
   });
 
   it('checks the platform itself, not just what people type in', async () => {

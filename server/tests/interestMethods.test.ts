@@ -8,7 +8,7 @@ import { interestExplanation, saveProduct, validateProduct, type SavingsProductI
 import { openSavingsAccount } from '../src/services/savings';
 import { requestWithdrawal } from '../src/services/withdrawals';
 import { accountPeriodSummary } from '../src/services/statements';
-import { bootstrap, deposit, makeCustomer, makeStaff, PIN } from './helpers';
+import { bootstrap, deposit, makeCustomer, makeStaff, makeTransactionsFree, PIN } from './helpers';
 
 let admin: Actor, officer: Actor, fin1: Actor;
 
@@ -23,6 +23,7 @@ const accrualRows = (accountId: number) => query<any>(pool, 'SELECT * FROM inter
 describe('interest calculation methods', () => {
   beforeAll(async () => {
     await bootstrap();
+    await makeTransactionsFree();
     await setBusinessDate(pool, '2027-01-20');
     admin = await makeStaff('Admin One', ['SUPER_ADMIN']);
     officer = await makeStaff('Officer Banking', ['BANKING_ADMIN']);

@@ -13,6 +13,8 @@ import { Register } from './pages/public/Register';
 import { ForgotPage } from './pages/public/Forgot';
 import { TariffPage } from './pages/public/Tariff';
 import { LegalPage } from './pages/public/Legal';
+import { ComplaintsInfoPage } from './pages/public/ComplaintsInfo';
+import { ComplaintsPage } from './pages/customer/Complaints';
 import { ChangePasswordPage, SetPinPage } from './pages/shared/Setup';
 import { NotificationsPage } from './pages/shared/Notifications';
 import { SecurityPage } from './pages/shared/Security';
@@ -54,6 +56,8 @@ const SavingsAdminPage = lazyPage(() => import('./pages/admin/Savings'), 'Saving
 const FundPage = lazyPage(() => import('./pages/admin/Fund'), 'FundPage');
 const ChargesPage = lazyPage(() => import('./pages/admin/Charges'), 'ChargesPage');
 const CardsAdminPage = lazyPage(() => import('./pages/admin/Cards'), 'CardsAdminPage');
+const ComplaintsAdminPage = lazyPage(() => import('./pages/admin/Complaints'), 'ComplaintsAdminPage');
+const PricingPage = lazyPage(() => import('./pages/admin/Pricing'), 'PricingPage');
 const ReportsPage = lazyPage(() => import('./pages/admin/Reports'), 'ReportsPage');
 const ReconciliationPage = lazyPage(() => import('./pages/admin/Reconciliation'), 'ReconciliationPage');
 const ComplianceAdminPage = lazyPage(() => import('./pages/admin/Compliance'), 'ComplianceAdminPage');
@@ -67,7 +71,7 @@ const SystemPage = lazyPage(() => import('./pages/admin/System'), 'SystemPage');
 const Splash = () => <div className="grid min-h-dvh place-items-center bg-ink-50"><Loading label="Starting Tatmaq" /></div>;
 
 /** Pages an applicant may open before their account is approved. */
-const APPLICANT_PATHS = ['/app/pending', '/app/documents', '/app/profile', '/app/security', '/app/notifications', '/app/more'];
+const APPLICANT_PATHS = ['/app/pending', '/app/documents', '/app/profile', '/app/security', '/app/notifications', '/app/more', '/app/complaints'];
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
@@ -156,6 +160,7 @@ export function App() {
       <Route path="/tariff" element={<TariffPage />} />
       <Route path="/c/:code" element={<CardLandingPage />} />
       <Route path="/terms" element={<LegalPage slug="terms" />} />
+      <Route path="/complaints" element={<ComplaintsInfoPage />} />
       <Route path="/privacy" element={<LegalPage slug="privacy" />} />
 
       <Route path="/app" element={<RequireCustomer />}>
@@ -174,6 +179,7 @@ export function App() {
         <Route path="loans/:id" element={<LoanDetailPage />} />
         <Route path="cards" element={<Needs feature="cards"><CardsPage /></Needs>} />
         <Route path="accept" element={<AcceptPage />} />
+        <Route path="complaints" element={<ComplaintsPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="security" element={<SecurityPage />} />
@@ -189,6 +195,8 @@ export function App() {
         <Route path="customers" element={<Perm any={['customers.view']}><CustomersPage /></Perm>} />
         <Route path="customers/:id" element={<Perm any={['customers.view']}><CustomerDetailPage /></Perm>} />
         <Route path="cards" element={<Perm any={['cards.view']}><CardsAdminPage /></Perm>} />
+        <Route path="complaints" element={<Perm any={['complaints.view', 'complaints.manage']}><ComplaintsAdminPage /></Perm>} />
+        <Route path="pricing" element={<Perm any={['fees.manage', 'settings.manage', 'reports.view']}><PricingPage /></Perm>} />
         <Route path="deposits" element={<Perm any={['deposits.view']}><DepositsPage /></Perm>} />
         <Route path="withdrawals" element={<Perm any={['withdrawals.view']}><WithdrawalsPage /></Perm>} />
         <Route path="transactions" element={<Perm any={['reports.view', 'transfers.view']}><TransactionsAdminPage /></Perm>} />

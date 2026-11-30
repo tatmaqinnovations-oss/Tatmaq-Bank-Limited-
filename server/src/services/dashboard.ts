@@ -40,7 +40,8 @@ export async function adminDashboard(db: Db, currency: Currency) {
             (SELECT count(*) FROM cards WHERE status = 'REQUESTED') AS cards,
             (SELECT count(*) FROM suspicious_alerts WHERE status IN ('OPEN','UNDER_REVIEW')) AS alerts,
             (SELECT count(*) FROM interest_runs WHERE status IN ('DRAFT','APPROVED')) AS interest_runs,
-            (SELECT count(*) FROM channel_statement_lines WHERE status <> 'MATCHED' AND currency = $1) AS recon`,
+            (SELECT count(*) FROM channel_statement_lines WHERE status <> 'MATCHED' AND currency = $1) AS recon,
+            (SELECT count(*) FROM complaints WHERE status <> 'RESOLVED') AS complaints`,
     [currency],
   );
 
@@ -92,7 +93,7 @@ export async function adminDashboard(db: Db, currency: Currency) {
     },
     pending: {
       deposits: Number(pending.deposits), withdrawals: Number(pending.withdrawals), loanApplications: Number(pending.loans), approvals: Number(pending.approvals), cards: Number(pending.cards),
-      suspiciousAlerts: Number(pending.alerts), interestRuns: Number(pending.interest_runs), reconciliationItems: Number(pending.recon), customerApplications: Number(members.pending),
+      suspiciousAlerts: Number(pending.alerts), interestRuns: Number(pending.interest_runs), reconciliationItems: Number(pending.recon), customerApplications: Number(members.pending), complaints: Number(pending.complaints),
     },
     monthly,
     loanBuckets: buckets.map((b) => ({ bucket: b.bucket as string, loans: Number(b.n), principal: Number(b.principal) })),

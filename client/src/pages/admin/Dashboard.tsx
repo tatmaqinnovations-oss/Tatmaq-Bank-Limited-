@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Activity, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, CreditCard, HandCoins, Landmark, Receipt, Scale, ShieldCheck, Siren, TrendingUp, UserPlus, Users, Vault, Wallet } from 'lucide-react';
+import { Activity, LifeBuoy, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, CreditCard, HandCoins, Landmark, Receipt, Scale, ShieldCheck, Siren, TrendingUp, UserPlus, Users, Vault, Wallet } from 'lucide-react';
 import { get } from '../../lib/api';
 import { fmtDate, fmtMoney, humanize, pct, type Currency } from '../../lib/format';
 import { Card, CardHeader, PageHeader, Stat } from '../../components/ui';
@@ -17,6 +17,7 @@ const ATTENTION: Array<{ key: string; label: string; to: string; icon: typeof Us
   { key: 'withdrawals', label: 'Withdrawals to process', to: '/admin/withdrawals', icon: ArrowUpFromLine },
   { key: 'loanApplications', label: 'Loan applications', to: '/admin/loans', icon: HandCoins },
   { key: 'cards', label: 'Card requests', to: '/admin/cards', icon: CreditCard },
+  { key: 'complaints', label: 'Open complaints', to: '/admin/complaints', icon: LifeBuoy },
   { key: 'suspiciousAlerts', label: 'Open compliance alerts', to: '/admin/compliance', icon: Siren },
   { key: 'reconciliationItems', label: 'Unreconciled bank lines', to: '/admin/reconciliation', icon: Scale },
   { key: 'interestRuns', label: 'Interest runs in draft', to: '/admin/savings', icon: TrendingUp },

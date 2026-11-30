@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pool, one, query, withTx } from '../src/db/pool';
 import { NO_CTX, Actor } from '../src/types';
@@ -7,7 +11,8 @@ import { createApprovalRequest, decideApproval } from '../src/services/approvals
 import { runEndOfDay } from '../src/services/eod';
 import { approveInterestRun, getInterestRun, listInterestRuns, payInterestRun, interestSummary } from '../src/services/interest';
 import { earlyCloseFixedDeposit, openSavingsAccount } from '../src/services/savings';
-import { acceptAgreement, decideApplication, disburseLoan, issueAgreement, previewApplication, reviewApplication, submitApplication } from '../src/services/loans';
+import { acceptAgreement, decideApplication, disburseLoan, getApplication, issueAgreement, previewApplication, reviewApplication, submitApplication } from '../src/services/loans';
+import { readDocument } from '../src/services/documents';
 import { getLoan, repayLoan, settleLoan, settlementQuote } from '../src/services/loanOps';
 import { safeguardingPosition } from '../src/services/safeguarding';
 import { loanStatementPdf } from '../src/services/loanStatement';
@@ -138,8 +143,11 @@ describe('savings, interest and lending (simulation mode)', () => {
       const lena = await makeCustomer('Lena Loan', officer, { tier: 'TIER2' });
       const ok = await previewApplication(applyFor(lena, 30_000, 6), lena.actor);
       expect(ok.eligible).toBe(true);
-      expect(ok.quote.instalment).toBe(5_723);
+      expect(ok.quote.instalment).toBe(6_391); // US$300 over six months at 7.50% a month
       expect(ok.quote.adminFee).toBe(900);
+      expect(ok.quote.allInMonthlyBps).toBeGreaterThanOrEqual(845); // the 7.50% and the 3% admin fee together: about 8.5% a month, under the 10% ceiling
+      expect(ok.quote.allInMonthlyBps).toBeLessThanOrEqual(855);
+      expect(ok.checks.find((c) => c.code === 'PRICE_CEILING')!.pass).toBe(true);
       await expect(submitApplication(applyFor(lena, 60_000, 6), lena.actor, NO_CTX)).rejects.toMatchObject({ code: 'LOAN_NOT_ELIGIBLE' });
       const pricey = await previewApplication(applyFor(lena, 45_000, 1), lena.actor);
       expect(pricey.eligible).toBe(false); // one big instalment is over 40% of pay
@@ -174,6 +182,26 @@ describe('savings, interest and lending (simulation mode)', () => {
       await decideApplication(app.id, 'APPROVE', { notes: 'ok' }, fin2, NO_CTX);
       await issueAgreement(app.id, fin2, NO_CTX);
       await expect(acceptAgreement(app.id, { typedName: 'Someone Else', pin: PIN }, wendy.actor, NO_CTX)).rejects.toMatchObject({ code: 'NAME_MISMATCH' });
+    });
+
+    it('shows the customer the full cost each month, on the quote and in the agreement they sign', async () => {
+      const cora = await makeCustomer('Cora Costshown', officer, { tier: 'TIER2' });
+      const { quote } = await previewApplication(applyFor(cora, 30_000, 3), cora.actor);
+      expect(quote.allInMonthlyBps).toBeGreaterThan(900); // 7.50% a month plus the 3% fee, over the shortest term
+      expect(quote.allInMonthlyBps).toBeLessThanOrEqual(1000); // under the Reserve Bank's ceiling
+      const app = await submitApplication(applyFor(cora, 30_000, 3), cora.actor, NO_CTX);
+      await reviewApplication(app.id, 'ok', fin1, NO_CTX);
+      await decideApplication(app.id, 'APPROVE', { notes: 'ok' }, fin2, NO_CTX);
+      await issueAgreement(app.id, fin2, NO_CTX);
+      const doc = await readDocument((await getApplication(pool, app.id)).agreementDocumentId!, cora.actor, NO_CTX);
+      expect(doc.data.subarray(0, 5).toString()).toBe('%PDF-');
+      if (spawnSync('which', ['pdftotext']).status === 0) {
+        const file = path.join(os.tmpdir(), `tatmaq-agreement-${process.pid}.pdf`);
+        fs.writeFileSync(file, doc.data);
+        const text = spawnSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).stdout.replace(/\s+/g, ' ');
+        fs.rmSync(file, { force: true });
+        expect(text).toContain(`Full cost each month (interest and fee together) ${(quote.allInMonthlyBps / 100).toFixed(2)}% per month`);
+      }
     });
 
     it('recognises interest when an instalment falls due and applies repayments to the schedule', async () => {

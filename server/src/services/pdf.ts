@@ -197,6 +197,8 @@ export interface AgreementData {
   totalRepayable: number;
   totalCost: number;
   aprBps: number;
+  /** Interest and the admin fee together as one rate a month: what the Reserve Bank's ceiling applies to. Missing on quotes made before it was recorded. */
+  allInMonthlyBps?: number;
   firstDueDate: string;
   maturityDate: string;
   repaymentDay: number;
@@ -216,6 +218,7 @@ export function renderLoanAgreement(d: AgreementData): Promise<Buffer> {
       ['Loan product', d.productName], ['Amount you borrow', money(d.principal, d.currency)], ['Interest', `${d.monthlyRateBps / 100}% per month on the reducing balance`],
       ['One-off admin fee', money(d.adminFee, d.currency)], ['Term', `${d.termMonths} monthly instalments`], ['Monthly instalment', money(d.instalment, d.currency)],
       ['Total interest', money(d.totalInterest, d.currency)], ['Total cost of credit (interest + fee)', money(d.totalCost, d.currency)], ['Total you will repay', money(d.totalRepayable + d.adminFee, d.currency)],
+      ...(d.allInMonthlyBps ? [['Full cost each month (interest and fee together)', `${(d.allInMonthlyBps / 100).toFixed(2)}% per month`] as [string, string]] : []),
       ['Effective annual rate (APR) including the fee', `${(d.aprBps / 100).toFixed(1)}% per year`], ['First instalment due', d.firstDueDate], ['Final instalment due', d.maturityDate], ['Repayment day each month', String(d.repaymentDay)],
     ], { labelWidth: 230 });
     section(doc, 'Repayment schedule');

@@ -54,7 +54,10 @@ async function ownCard(db: Db, actor: Actor, id: number) {
   return c;
 }
 
-export async function requestCard(input: { accountId: number; type: 'PHYSICAL' | 'VIRTUAL' }, actor: Actor, ctx: RequestCtx, replacesCardId?: number) {
+/** The exact terms a customer accepted when they asked for the card: the version and a hash of the text. */
+export interface TermsAcceptance { version: string; hash: string }
+
+export async function requestCard(input: { accountId: number; type: 'PHYSICAL' | 'VIRTUAL' }, actor: Actor, ctx: RequestCtx, replacesCardId?: number, acceptance?: TermsAcceptance) {
   if (!actor.customerId) throw forbidden('Only customers can request cards');
   if (!(await adapters.cards.available(pool))) throw new AppError(501, 'CARDS_UNAVAILABLE', 'Cards are not available.');
   await assertOwnsAccount(pool, actor.customerId, input.accountId);
@@ -76,7 +79,8 @@ export async function requestCard(input: { accountId: number; type: 'PHYSICAL' |
        VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) RETURNING id`,
       [reference, actor.customerId, acc.id, input.type, customer.full_name.toUpperCase(), charges.total, JSON.stringify({ dailyPurchase: null, dailyAtm: null, onlineEnabled: true }), replacesCardId ?? null, await isSimulation(tx)],
     );
-    await audit(tx, { actor, ctx, action: 'CARD_REQUESTED', entityType: 'card', entityId: card.id, summary: `${input.type} card requested for account ${acc.accountNumber}` });
+    if (acceptance) await query(tx, 'UPDATE cards SET terms_accepted_at = now(), terms_version = $2, terms_hash = $3 WHERE id = $1', [card.id, acceptance.version, acceptance.hash]);
+    await audit(tx, { actor, ctx, action: 'CARD_REQUESTED', entityType: 'card', entityId: card.id, summary: `${input.type} card requested for account ${acc.accountNumber}${acceptance ? `; card terms ${acceptance.version} accepted` : ''}` });
     await generateCardApplication(tx, card.id, actor);
     if (input.type === 'VIRTUAL') {
       await issueCardInTx(tx, card.id, actor, true);
@@ -203,9 +207,10 @@ export async function replaceCard(cardId: number, reason: (typeof REPLACEMENT_RE
     await adapters.cards.setStatus(tx, c.issuer_token, 'CLOSED');
     await audit(tx, { actor, ctx, action: 'CARD_REPLACEMENT_REQUESTED', entityType: 'card', entityId: cardId, summary: `Card ${c.reference} closed for replacement (${reason.toLowerCase().replace('_', ' ')})` });
     await notify(tx, { userId: actor.userId, category: 'CARD', title: 'Card closed for replacement', body: `Card ending ${c.last4} is closed. A replacement was requested. Any replacement fee is shown on the request.`, sms: true });
-    return { accountId: c.account_id, type: c.card_type as 'PHYSICAL' | 'VIRTUAL' };
+    return { accountId: c.account_id, type: c.card_type as 'PHYSICAL' | 'VIRTUAL', acceptance: c.terms_version ? { version: c.terms_version as string, hash: c.terms_hash as string } : undefined };
   });
-  return { replacement: await requestCard({ accountId: old.accountId, type: old.type }, actor, ctx, cardId) };
+  // The holder asked for the replacement themselves, under the terms they accepted for the card it replaces.
+  return { replacement: await requestCard({ accountId: old.accountId, type: old.type }, actor, ctx, cardId, old.acceptance) };
 }
 
 export async function setCardLimits(cardId: number, limits: { dailyPurchase: number | null; dailyAtm: number | null; onlineEnabled: boolean }, actor: Actor, ctx: RequestCtx) {

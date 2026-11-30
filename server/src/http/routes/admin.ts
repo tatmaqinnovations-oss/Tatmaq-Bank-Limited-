@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { Currency } from '../../lib/money';
 import { pool, one, query, withTx } from '../../db/pool';
 import { intParam, parse, requireMfa, requirePermission, requireStaff } from '../middleware';
-import { AppError, badRequest, forbidden, notFound, unauthorized } from '../../lib/errors';
+import { AppError, badRequest, forbidden, notFound, unauthorized, unprocessable } from '../../lib/errors';
 import { accountTransactions, accountView, listAccounts } from '../../services/accounts';
 import { adminDashboard } from '../../services/dashboard';
 import { approveCustomer, applyCustomerStatus, getCustomer, publicProfile, rejectCustomer, searchCustomers, verifyKyc } from '../../services/customers';
@@ -21,8 +21,10 @@ import { fundMovements, fundSummary } from '../../services/fund';
 import { EXPENSE_CATEGORIES } from '../../services/chart';
 import { cancelApproval, createApprovalRequest, decideApproval, listApprovals } from '../../services/approvals';
 import { RBZ_RULES } from '../../services/fees';
+import { loanPriceGuard, reviewPricing, withChanges } from '../../services/pricing';
 import { approveCard, listCards, printCard, rejectCard, simulateCardAuthorisation, staffView } from '../../services/cards';
 import { cardPaymentsStatus, setCardPaymentsEnabled, setMerchant } from '../../services/qrpay';
+import { addComplaintUpdate, assignComplaint, COMPLAINT_CATEGORIES, COMPLAINT_CHANNELS, COMPLAINT_OUTCOMES, complaintOfficers, getComplaint, listComplaints, markEscalated, recordComplaint, resolveComplaint } from '../../services/complaints';
 import { REPORT_LIST, reportToCsv, runReport } from '../../services/reports';
 import { approveReconciliation, autoMatch, createReconciliationRecord, injectStatementException, listReconciliations, listStatementLines, resolveLine, settlementReport } from '../../services/recon';
 import { importStatement, listImports } from '../../services/statementImport';
@@ -357,6 +359,82 @@ adminRouter.post('/fees/propose', requirePermission('fees.manage'), async (req, 
 adminRouter.post('/levies/propose', requirePermission('fees.manage'), async (req, res) => {
   const b = parse(z.object({ code: z.string().min(2).max(20), currency, enabled: z.boolean(), percentBps: z.number().int().min(0).max(10_000).optional(), capAmount: z.number().int().min(0).nullable().optional(), exemptAmountUpTo: z.number().int().min(0).optional() }), req.body);
   res.status(202).json(await withTx((tx) => createApprovalRequest(tx, { type: 'LEVY_CHANGE', title: `${b.enabled ? 'Enable' : 'Disable'} levy ${b.code} (${b.currency})`, payload: b }, req.auth!.actor, req.ctx)));
+});
+// ----------------------------------------------------------------------------- complaints
+
+adminRouter.get('/complaints', requirePermission('complaints.view', 'complaints.manage'), async (req, res) => {
+  const mine = req.query.mine === '1' ? req.auth!.actor.userId : undefined;
+  res.json({ complaints: await listComplaints(pool, { status: req.query.status as string | undefined, overdue: req.query.overdue === '1', mine }), officers: await complaintOfficers(pool) });
+});
+adminRouter.get('/complaints/:id', requirePermission('complaints.view', 'complaints.manage'), async (req, res) => res.json({ complaint: await getComplaint(pool, intParam(req, 'id')) }));
+adminRouter.post('/complaints', requirePermission('complaints.manage'), async (req, res) => {
+  const b = parse(z.object({ customerId: z.number().int().positive(), channel: z.enum(COMPLAINT_CHANNELS), category: z.enum(COMPLAINT_CATEGORIES), subject: z.string().trim().min(3).max(120), details: z.string().trim().min(10).max(4000), relatedReference: z.string().trim().max(60).optional() }), req.body);
+  res.status(201).json(await recordComplaint(b, req.auth!.actor, req.ctx));
+});
+adminRouter.post('/complaints/:id/assign', requirePermission('complaints.manage'), async (req, res) => {
+  const b = parse(z.object({ userId: z.number().int().positive().optional() }), req.body);
+  await assignComplaint(intParam(req, 'id'), b.userId ?? req.auth!.actor.userId, req.auth!.actor, req.ctx);
+  res.json({ complaint: await getComplaint(pool, intParam(req, 'id')) });
+});
+adminRouter.post('/complaints/:id/update', requirePermission('complaints.manage'), async (req, res) => {
+  const b = parse(z.object({ message: z.string().trim().min(3).max(2000), visibleToCustomer: z.boolean() }), req.body);
+  await addComplaintUpdate(intParam(req, 'id'), b, req.auth!.actor, req.ctx);
+  res.json({ complaint: await getComplaint(pool, intParam(req, 'id')) });
+});
+adminRouter.post('/complaints/:id/resolve', requirePermission('complaints.manage'), async (req, res) => {
+  const b = parse(z.object({ outcome: z.enum(COMPLAINT_OUTCOMES), resolution: z.string().trim().min(10).max(3000) }), req.body);
+  await resolveComplaint(intParam(req, 'id'), b, req.auth!.actor, req.ctx);
+  res.json({ complaint: await getComplaint(pool, intParam(req, 'id')) });
+});
+adminRouter.post('/complaints/:id/escalated', requirePermission('complaints.manage'), async (req, res) => {
+  const b = parse(z.object({ note: z.string().trim().min(5).max(500) }), req.body);
+  await markEscalated(intParam(req, 'id'), b.note, req.auth!.actor, req.ctx);
+  res.json({ complaint: await getComplaint(pool, intParam(req, 'id')) });
+});
+
+// Pricing: what every price earns, the cost assumptions behind it, and the guarded way to change a loan product's price.
+adminRouter.get('/pricing/review', requirePermission('fees.manage', 'reports.view', 'settings.manage'), async (_req, res) => res.json(await reviewPricing(pool)));
+adminRouter.put('/pricing/costs', requirePermission('fees.manage'), async (req, res) => {
+  const cost = z.number().int().min(0).max(100_000);
+  const bps = z.number().int().min(0).max(10_000);
+  const b = parse(z.object({ smsCode: cost, platformPerTransaction: cost, staffVerifyDeposit: cost, staffPayout: cost, physicalCard: cost, loanOrigination: cost, loanServicingPerMonth: cost, costOfFundsAnnualBps: bps, expectedLossBps: bps, minProfitPerLoan: cost }), req.body);
+  const before = await getSetting(pool, 'pricing.costs');
+  await withTx(async (tx) => {
+    await setSetting(tx, 'pricing.costs', b, req.auth!.actor.userId);
+    await audit(tx, { actor: req.auth!.actor, ctx: req.ctx, action: 'PRICING_COSTS_CHANGED', entityType: 'settings', entityId: 'pricing.costs', summary: 'Cost assumptions behind the pricing review were changed', before, after: b });
+  });
+  res.json(await reviewPricing(pool));
+});
+adminRouter.post('/loans/products/propose', requirePermission('loans.products'), async (req, res) => {
+  const b = parse(z.object({
+    code: z.string().min(3).max(40),
+    changes: z.object({
+      monthlyRateBps: z.number().int().min(1).max(2000).optional(), adminFeeBps: z.number().int().min(0).max(1000).optional(), minAmount: z.number().int().positive().optional(),
+      maxFirstAmount: z.number().int().positive().optional(), minTermMonths: z.number().int().min(1).max(60).optional(), maxTermMonths: z.number().int().min(1).max(60).optional(), active: z.boolean().optional(),
+    }).refine((c) => Object.keys(c).length > 0, 'Change at least one thing'),
+  }), req.body);
+  const before = await one<any>(pool, 'SELECT * FROM loan_products WHERE code = $1', [b.code]);
+  if (!before) throw notFound('Loan product not found');
+  const next = withChanges(before, b.changes);
+  const problems = next.active ? await loanPriceGuard(pool, next) : []; // refuse a price over the ceiling, or one that loses money, before anyone is asked to approve it
+  if (problems.length) throw unprocessable(problems.join(' '), 'PRICING_GUARD');
+  res.status(202).json(await withTx((tx) => createApprovalRequest(tx, { type: 'LOAN_PRODUCT_CHANGE', title: `Change loan product ${b.code}: ${next.monthlyRateBps / 100}% a month plus ${next.adminFeeBps / 100}% admin fee`, payload: b }, req.auth!.actor, req.ctx)));
+});
+adminRouter.get('/settings/contact', requirePermission('settings.manage', 'reports.view'), async (_req, res) => res.json({ contact: await getSetting(pool, 'branding.contact') }));
+adminRouter.put('/settings/contact', requirePermission('settings.manage'), async (req, res) => {
+  const text = (n: number) => z.string().trim().max(n).transform((v) => (v === '' ? null : v)).nullable();
+  const b = parse(z.object({ email: z.union([z.string().trim().email().max(120), z.literal('')]).transform((v) => (v === '' ? null : v)).nullable(), phone: text(40), whatsapp: text(40), address: text(250), hours: text(120) }), req.body);
+  await withTx(async (tx) => {
+    const before = await getSetting(tx, 'branding.contact');
+    await setSetting(tx, 'branding.contact', b, req.auth!.actor.userId);
+    await audit(tx, { actor: req.auth!.actor, ctx: req.ctx, action: 'CONTACT_DETAILS_CHANGED', entityType: 'settings', entityId: 'branding.contact', summary: 'The contact details shown to the public were changed', before, after: b });
+  });
+  res.json({ contact: b });
+});
+adminRouter.get('/tax/interest', requirePermission('fees.manage', 'settings.manage', 'reports.view'), async (_req, res) => res.json({ withholding: await getSetting(pool, 'tax.interest_withholding') }));
+adminRouter.post('/tax/interest/propose', requirePermission('fees.manage'), async (req, res) => {
+  const b = parse(z.object({ enabled: z.boolean(), rateBps: z.number().int().min(0).max(5000), individualsOnly: z.boolean() }), req.body);
+  res.status(202).json(await withTx((tx) => createApprovalRequest(tx, { type: 'INTEREST_TAX_CHANGE', title: `${b.enabled ? `Hold ${b.rateBps / 100}% tax back from savings interest${b.individualsOnly ? ' (individuals)' : ''}` : 'Stop holding tax back from savings interest'}`, payload: b }, req.auth!.actor, req.ctx)));
 });
 adminRouter.post('/limits/propose', requirePermission('limits.manage'), async (req, res) => {
   const b = parse(z.object({ tier: z.enum(['TIER1', 'TIER2', 'TIER3', 'BUSINESS']), currency, values: z.record(z.string(), z.number().int().min(0)) }), req.body);

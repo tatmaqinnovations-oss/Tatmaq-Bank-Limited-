@@ -1,15 +1,15 @@
 // Opens every page as a customer and as staff and checks nothing errors; runs every report; checks phone-sized layouts do not scroll sideways.
 import { check, finish, launch, login, shot, visit } from './lib.mjs';
 
-const CUSTOMER_PAGES = ['/app', '/app/accounts', '/app/accounts/1', '/app/send', '/app/deposit', '/app/withdraw', '/app/transactions', '/app/statements', '/app/savings', '/app/loans', '/app/loans/1', '/app/loans/apply', '/app/cards', '/app/documents', '/app/profile', '/app/security', '/app/notifications', '/app/more'];
-const ADMIN_PAGES = ['/admin', '/admin/approvals', '/admin/customers', '/admin/customers/1', '/admin/cards', '/admin/deposits', '/admin/withdrawals', '/admin/transactions', '/admin/loans', '/admin/loans/1', '/admin/savings', '/admin/fund', '/admin/charges', '/admin/reports', '/admin/reconciliation', '/admin/compliance', '/admin/audit', '/admin/staff', '/admin/settings', '/admin/simulation', '/admin/notifications', '/admin/security'];
+const CUSTOMER_PAGES = ['/app', '/app/accounts', '/app/accounts/1', '/app/send', '/app/deposit', '/app/withdraw', '/app/transactions', '/app/statements', '/app/savings', '/app/loans', '/app/loans/1', '/app/loans/apply', '/app/cards', '/app/documents', '/app/complaints', '/app/profile', '/app/security', '/app/notifications', '/app/more'];
+const ADMIN_PAGES = ['/admin', '/admin/approvals', '/admin/customers', '/admin/customers/1', '/admin/cards', '/admin/complaints', '/admin/pricing', '/admin/deposits', '/admin/withdrawals', '/admin/transactions', '/admin/loans', '/admin/loans/1', '/admin/savings', '/admin/fund', '/admin/charges', '/admin/reports', '/admin/reconciliation', '/admin/compliance', '/admin/audit', '/admin/staff', '/admin/settings', '/admin/simulation', '/admin/notifications', '/admin/security'];
 const all = [];
 const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 // public pages
 {
   const { browser, page, problems } = await launch();
-  for (const p of ['/', '/tariff', '/terms', '/privacy', '/register', '/login', '/forgot']) {
+  for (const p of ['/', '/tariff', '/terms', '/privacy', '/complaints', '/register', '/login', '/forgot']) {
     const r = await visit(page, problems, p);
     check(`public ${p}`, !r.loadError && r.problems.length === 0 && r.heading.length > 0, r.problems.join(' | '));
   }
@@ -44,7 +44,7 @@ for (const [label, viewport] of [['desktop', { width: 1400, height: 900 }], ['ph
     await page.goto('/admin/reports');
     await page.waitForLoadState('networkidle');
     const names = await page.locator('ul li button p.text-sm.font-bold').allInnerTexts();
-    check('14 reports are listed', names.length === 14, `found ${names.length}`);
+    check('15 reports are listed', names.length === 15, `found ${names.length}`);
     for (const n of names) {
       await page.locator('ul li button', { hasText: n }).first().click();
       await page.getByRole('button', { name: 'Run report' }).click();
