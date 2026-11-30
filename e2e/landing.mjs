@@ -118,7 +118,9 @@ check('it claims no licence that is not recorded', config.institution.licence ? 
 const best = Math.max(...tariff.savings.filter((p) => p.currency === 'USD').map((p) => p.annualRateBps));
 const loan = Math.min(...tariff.loans.filter((p) => p.currency === 'USD').map((p) => p.monthlyRateBps));
 check('the savings rate shown is the best rate on the Rates and charges page', text.includes(`${(best / 100).toFixed(2)}%`), `expected ${(best / 100).toFixed(2)}%`);
-check('the loan rate shown is the lowest salary loan rate, and the ceiling is stated', text.includes(`${(loan / 100).toFixed(2)}%`) && /never exceed 10% a month/.test(text), `expected ${(loan / 100).toFixed(2)}%`);
+// Where lending is switched off (no licence recorded yet) the page must not advertise a loan rate at all; where it is on, it shows the lowest one and the ceiling.
+const offersLoans = config.features.loans !== false;
+check(offersLoans ? 'the loan rate shown is the lowest salary loan rate, and the ceiling is stated' : 'no loan rate is advertised while lending is switched off', offersLoans ? text.includes(`${(loan / 100).toFixed(2)}%`) && /never exceed 10% a month/.test(text) : !text.includes(`${(loan / 100).toFixed(2)}%`) && !/Salary loans from/i.test(text), `loans ${offersLoans ? 'on' : 'off'}, lowest rate ${(loan / 100).toFixed(2)}%`);
 check('it does not promise free transfers, because transfers above US$5 carry a charge', !/Instant, and free/.test(text) && /Free up to US\$5\.00/.test(text));
 const smallest = Math.min(...tariff.limits.filter((l) => l.currency === 'USD' && l.min_withdrawal > 0).map((l) => l.min_withdrawal));
 check('it states the smallest withdrawal the Rates and charges page states, and that everything in an account can always be taken', Number.isFinite(smallest) ? text.includes(`The smallest withdrawal is US$${(smallest / 100).toFixed(2)}`) && /you can always take out everything in an account/.test(text) : true, `expected US$${(smallest / 100).toFixed(2)}`);

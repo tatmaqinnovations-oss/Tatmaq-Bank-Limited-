@@ -138624,7 +138624,7 @@ async function apply2(tx, input2, actor, ctx) {
   const { version: version3, terms, privacy } = validatePublish(input2);
   const before = await publishedLegal(tx);
   const next = { version: version3, terms, privacy, publishedAt: (/* @__PURE__ */ new Date()).toISOString(), publishedBy: actor.label };
-  await setSetting(tx, "legal.published", next, actor.userId);
+  await setSetting(tx, "legal.published", next, actor.userId > 0 ? actor.userId : null);
   await audit(tx, { actor, ctx, action: "LEGAL_PUBLISHED", entityType: "settings", entityId: "legal.published", summary: `Customer terms and privacy notice published as version ${version3}`, before: { version: before?.version ?? "built-in draft" }, after: { version: version3 } });
   return { version: version3 };
 }

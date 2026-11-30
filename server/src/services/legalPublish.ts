@@ -1,11 +1,12 @@
 import { Db, Tx } from '../db/pool';
 import { badRequest, conflict } from '../lib/errors';
-import { Actor, RequestCtx } from '../types';
+import { Actor, NO_CTX, RequestCtx, SYSTEM_ACTOR } from '../types';
 import { audit } from './audit';
 import { createApprovalRequest, registerApprovalType } from './approvals';
 import { currentLegal, termsApproved, publishedLegal, type PublishedLegal } from './legalDocs';
 import { getMode, getSetting, setSetting } from './settings';
 import type { LegalSection } from '../content/legal';
+import { COUNSEL_TERMS_PUBLISHER, COUNSEL_TERMS_TEXT, COUNSEL_TERMS_VERSION } from '../content/counselTerms';
 
 /**
  * Publishing counsel's wording without touching code. People paste the approved text into two boxes. A line starting with "## " begins a
@@ -79,9 +80,23 @@ async function apply(tx: Tx, input: PublishInput, actor: Actor, ctx: RequestCtx)
   const { version, terms, privacy } = validatePublish(input);
   const before = await publishedLegal(tx);
   const next: PublishedLegal = { version, terms, privacy, publishedAt: new Date().toISOString(), publishedBy: actor.label };
-  await setSetting(tx, 'legal.published', next, actor.userId);
+  await setSetting(tx, 'legal.published', next, actor.userId > 0 ? actor.userId : null); // a release has no user row to point at
   await audit(tx, { actor, ctx, action: 'LEGAL_PUBLISHED', entityType: 'settings', entityId: 'legal.published', summary: `Customer terms and privacy notice published as version ${version}`, before: { version: before?.version ?? 'built-in draft' }, after: { version } });
   return { version };
+}
+
+/**
+ * Puts counsel's wording of the terms (content/counselTerms.ts) on an installation that is online but not yet live and has published nothing of
+ * its own, so the owner does not have to paste it in. The privacy notice goes out as the built-in text reads today, because counsel's file held
+ * the terms only. Nothing is approved by this: the pages stay marked as a draft until a Super Administrator records counsel's approval of this
+ * version under Go live. Returns the version it published, or null when it did nothing (already published, demo, or live).
+ */
+export async function publishCounselWording(tx: Tx): Promise<string | null> {
+  if ((await getMode(tx)) !== 'SETUP') return null; // never changes what live customers agreed to, and the demo has its own text
+  if (await publishedLegal(tx)) return null; // anything people published themselves wins
+  const draft = await currentLegal(tx); // nothing is published, so this is the built-in text, built from the facts recorded now
+  const actor: Actor = { ...SYSTEM_ACTOR, label: COUNSEL_TERMS_PUBLISHER };
+  return (await apply(tx, { version: COUNSEL_TERMS_VERSION, terms: COUNSEL_TERMS_TEXT, privacy: renderLegalText(draft.privacy) }, actor, NO_CTX)).version;
 }
 
 /** Publishes now before go-live; after go-live it becomes a request that a different Super Administrator must approve. */

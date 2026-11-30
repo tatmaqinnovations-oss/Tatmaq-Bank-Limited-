@@ -120,6 +120,7 @@ server/src/adapters/index.ts
 server/src/app.ts
 server/src/bootstrap.ts
 server/src/config.ts
+server/src/content/counselTerms.ts
 server/src/content/legal.ts
 server/src/db/connection.ts
 server/src/db/embedded.ts
@@ -223,6 +224,7 @@ server/tests/backup.test.ts
 server/tests/banking.test.ts
 server/tests/client.ts
 server/tests/complaints.test.ts
+server/tests/counselTerms.test.ts
 server/tests/documents.test.ts
 server/tests/helpers.ts
 server/tests/http.test.ts
